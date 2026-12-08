@@ -16,6 +16,7 @@
 - README용 소리·그림·숫자: `node tools/media.mjs` → `media/`
 - 에디터 "✦ 부탁하기": `server/ask.mjs`가 로그인된 Claude Code를 곡 도구만 쓰게 실행합니다(MCP 환경 변수 `TUNESMITH_ASK_SONG`로 그 곡만 저장). 규칙 글(rules)을 고치면 서버를 다시 켭니다.
 - 에디터 스크린샷(서버가 켜져 있어야 함): `node tools/shot.mjs <곡 이름> <out.png> [key|mix|ab]`
+- 게임 폴더 연결 목록은 `games.json`(이 PC 전용, gitignore). 게임 곡은 `<게임>/tunesmith/<이름>.song.json`, 에디터 내보내기는 그 게임의 음악 폴더로.
 - OGG는 ffmpeg를 씁니다. `FFMPEG` 환경 변수가 없으면 `D:/Cursor/SpriteGen/node_modules/ffmpeg-static/ffmpeg.exe`, 그다음 PATH를 봅니다.
 
 ## 규칙

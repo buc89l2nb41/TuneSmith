@@ -24,6 +24,8 @@
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5z" fill="currentColor"/><path d="M19 15.5c.2 1.7 1 2.5 2.5 2.7-1.5.2-2.3 1-2.5 2.8-.2-1.8-1-2.6-2.5-2.8 1.5-.2 2.3-1 2.5-2.7z" fill="currentColor"/></symbol>
   <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.5h11.5l3 3V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v4.5h7V3.5"/><path d="M7 20.5v-6h10v6"/></symbol>
+  <symbol id="i-game" viewBox="0 0 24 24"><path d="M7 8h10a4.5 4.5 0 0 1 4.3 5.8l-1 3.2a2.3 2.3 0 0 1-3.9.8L14.5 16h-5l-1.9 1.8a2.3 2.3 0 0 1-3.9-.8l-1-3.2A4.5 4.5 0 0 1 7 8z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".8" fill="currentColor"/><circle cx="17" cy="13" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="m12.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
@@ -55,7 +57,8 @@
   <div class="grp file">
     <select id="songSel" title="곡 고르기"></select>
     <button id="newBtn" class="icon" title="분위기로 새 곡 초안"><svg class="i"><use href="#i-plus"/></svg></button>
-    <button id="saveBtn" class="icon" title="songs/에 저장 (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg></button>
+    <button id="gamesBtn" class="icon" title="게임 폴더 연결: 곡과 내보낸 음악이 게임 폴더에 바로 들어갑니다"><svg class="i"><use href="#i-game"/></svg></button>
+    <button id="saveBtn" class="icon" title="저장 (Ctrl+S): 내 곡은 songs/, 게임 곡은 그 게임 폴더"><svg class="i"><use href="#i-save"/></svg></button>
     <span class="sep"></span>
     <button id="undoBtn" class="icon ghost" title="되돌리기 (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg></button>
     <button id="redoBtn" class="icon ghost" title="다시 하기 (Ctrl+Y)"><svg class="i"><use href="#i-redo"/></svg></button>
@@ -99,7 +102,7 @@
       <option value="calm">휴식 변주</option><option value="intense">긴장 변주</option>
       <option value="victory">승리 징글</option><option value="defeat">패배 징글</option>
     </select>
-    <button id="exportBtn" title="exports/<이름>/ 에 WAV·OGG·스템·MIDI·메타"><svg class="i"><use href="#i-export"/></svg><span>내보내기</span></button>
+    <button id="exportBtn" title="WAV·OGG·스템·MIDI·메타를 저장 위치(게임 곡은 그 게임의 음악 폴더)에 내보내기"><svg class="i"><use href="#i-export"/></svg><span>내보내기</span></button>
   </div>
   <div class="grp">
     <button id="askBtn" class="ask" title="말로 부탁해서 곡 만들기·고치기 (이 PC에 로그인된 Claude가 합니다)"><svg class="i"><use href="#i-spark"/></svg><span>부탁하기</span></button>
@@ -262,8 +265,40 @@
     <label>분위기 말<input id="n_mood" value="밝은 정원 산책"></label>
     <label>시드<input id="n_seed" type="number" value="1"></label>
     <label>이름(영문)<input id="n_name" value="my_song"></label>
+    <label>게임<select id="n_game"></select></label>
     <label>사운드폰트<select id="n_banks"><option value="safe">안전 (MuseScore)</option><option value="all">전체</option></select></label>
     <div class="btns"><button value="cancel">닫기</button><button id="n_ok" value="ok">만들기</button></div>
+  </form>
+</dialog>
+<dialog id="exportDlg">
+  <form method="dialog">
+    <h2>내보내기</h2>
+    <p id="x_game" class="xnote" hidden></p>
+    <div id="x_placeBox">
+      <label>저장 위치</label>
+      <div class="place"><input id="x_to" placeholder="비우면 TuneSmith의 exports/ 폴더" spellcheck="false"><button type="button" id="x_browse"><svg class="i"><use href="#i-folder"/></svg>찾아보기</button></div>
+      <p class="xhint muted" id="x_hint"></p>
+    </div>
+    <label class="check"><input id="x_stems" type="checkbox" checked> 트랙별 소리(스템 WAV)도 함께</label>
+    <div id="x_out" class="xout" hidden></div>
+    <div class="btns"><button value="cancel">닫기</button><button type="button" id="x_reveal" hidden>폴더 열기</button><button type="button" id="x_ok" class="primary">내보내기</button></div>
+  </form>
+</dialog>
+<dialog id="gamesDlg">
+  <form method="dialog">
+    <h2>게임 폴더</h2>
+    <p class="muted xhint">게임 폴더를 연결하면 그 게임의 곡 설계는 <code>&lt;게임&gt;/tunesmith/</code>에 저장되고, 내보내기는 묻지 않고 게임의 음악 폴더로 들어갑니다. 곡 설계가 게임 저장소에 같이 들어가서 다른 PC에서도 다시 열어 고칠 수 있습니다.</p>
+    <div id="g_list" class="glist"></div>
+    <div id="g_move" class="gmove"></div>
+    <h3>새 게임 연결</h3>
+    <label>게임 폴더</label>
+    <div class="place"><input id="g_dir" placeholder="예: D:MyGame" spellcheck="false"><button type="button" id="g_browse"><svg class="i"><use href="#i-folder"/></svg>찾아보기</button></div>
+    <div class="grow2">
+      <label>이름<input id="g_name" placeholder="폴더 이름"></label>
+      <label>음악 폴더 (게임 폴더 기준)<input id="g_music" placeholder="audio/music" spellcheck="false"></label>
+    </div>
+    <p class="xhint muted" id="g_hint"></p>
+    <div class="btns"><button value="cancel">닫기</button><button type="button" id="g_ok" class="primary">연결하기</button></div>
   </form>
 </dialog>
 <dialog id="helpDlg">
@@ -273,7 +308,7 @@
       <li><b><svg class="i"><use href="#i-spark"/></svg> 말로 부탁하기</b><span>오른쪽 위 <em>부탁하기</em>에 “보스전처럼 웅장하게”처럼 적으면 곡을 만들거나 고칩니다.</span></li>
       <li><b><svg class="i"><use href="#i-play"/></svg> 듣기</b><span><kbd>Space</kbd>로 재생합니다. 눈금자 위쪽을 끌면 그 부분만 되풀이합니다.</span></li>
       <li><b><svg class="i"><use href="#i-pencil"/></svg> 직접 고치기</b><span>트랙의 구간 블록을 두 번 누르면 아래 키 에디터에서 음을 그리고 옮깁니다. 고치면 몇 초 뒤 새 소리가 들립니다.</span></li>
-      <li><b><svg class="i"><use href="#i-export"/></svg> 내보내기</b><span>게임에 넣을 WAV·OGG·스템·MIDI를 <code>exports/</code>에 만듭니다.</span></li>
+      <li><b><svg class="i"><use href="#i-export"/></svg> 내보내기</b><span>게임에 넣을 WAV·OGG·스템·MIDI를 고른 폴더에 만듭니다. <svg class="i"><use href="#i-game"/></svg>로 게임 폴더를 연결하면 그 게임의 음악 폴더로 바로 들어갑니다.</span></li>
     </ol>
     <h3>단축키</h3>
     <div class="keys">

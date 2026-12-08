@@ -34,6 +34,8 @@ function fail(e: unknown): never {
 
 // 에디터 "부탁하기"로 실행되면 그 곡 이름으로만 저장할 수 있습니다(server/ask.mjs가 정함).
 const ONLY_SONG = process.env.TUNESMITH_ASK_SONG || "";
+// 게임 곡을 열어 둔 채 새 곡을 부탁하면, 새 곡은 그 게임 폴더에 저장합니다(있던 곡은 있던 곳에).
+const ASK_GAME = process.env.TUNESMITH_ASK_GAME || undefined;
 function guardSave(name: string | undefined) {
   if (ONLY_SONG && name && name !== ONLY_SONG) fail(Object.assign(new Error(`이번 부탁에서는 "${ONLY_SONG}" 곡만 저장할 수 있습니다`), { code: "bad_input" }));
 }
@@ -86,7 +88,7 @@ server.registerTool("instrument_list", {
 
 server.registerTool("song_list", {
   title: "곡 목록",
-  description: "songs/(내 곡)와 examples/(예시)에 있는 곡 설계 목록을 돌려줍니다. 무료.",
+  description: "songs/(내 곡), 연결한 게임 폴더(kind: game), examples/(예시)에 있는 곡 설계 목록을 돌려줍니다. 무료.",
   inputSchema: {},
 }, async (args, extra) => {
   let list: unknown[] = [];
@@ -120,7 +122,7 @@ server.registerTool("song_sketch", {
     guardSave(args.save);
     song = sketchSong(args);
     writeFileSync(path.join(job.dir, "sketch.song.json"), JSON.stringify(song, null, 2));
-    if (args.save) { try { saveSong(args.save, song); } catch (e) { fail(e); } }
+    if (args.save) { try { saveSong(args.save, song, { game: ASK_GAME }); } catch (e) { fail(e); } }
     await job.progress(1, 1, "끝났습니다");
     return { files: ["sketch.song.json"] };
   });
@@ -138,7 +140,7 @@ server.registerTool("song_save", {
     await job.progress(0, 1, "저장하는 중입니다");
     guardSave(args.name);
     let p = "";
-    try { p = saveSong(args.name, args.song); } catch (e) { fail(e); }
+    try { p = saveSong(args.name, args.song, { game: ASK_GAME }); } catch (e) { fail(e); }
     const score = arrange(args.song);
     const items = checkScore(score);
     out = { saved: p, summary: summarize(items), problems: items.filter((i: any) => i.level !== "pass"), generatedMelody: score.generated, seconds: score.seconds ? +score.seconds.toFixed(2) : null };
@@ -181,7 +183,7 @@ server.registerTool("song_variant", {
     const base = songInput(args).song;
     try { song = args.kind === "victory" || args.kind === "defeat" ? jingle(base, args.kind) : variant(base, args.kind); } catch (e) { fail(Object.assign(e as object, { code: "bad_input" })); }
     writeFileSync(path.join(job.dir, `${args.kind}.song.json`), JSON.stringify(song, null, 2));
-    if (args.save) { try { saveSong(args.save, song); } catch (e) { fail(e); } }
+    if (args.save) { try { saveSong(args.save, song, { game: ASK_GAME }); } catch (e) { fail(e); } }
     await job.progress(1, 1, "끝났습니다");
     return { files: [`${args.kind}.song.json`] };
   });

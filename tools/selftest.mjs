@@ -151,5 +151,38 @@ for (const k of ["victory", "defeat"]) {
   t("부탁하기: 정해진 곡만 저장", txt.includes("only_this_song") && !existsSync("songs/selftest_other.song.json"));
 }
 
+// 게임 폴더 연결·저장 위치: 게임 곡은 <게임>/tunesmith/에, 내보내기는 게임의 음악 폴더로. 남의 폴더는 덮어쓰지 않음
+{
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-games-"));
+  process.env.TUNESMITH_GAMES = path.join(tmp, "games.json");
+  const S = await import("../src/node/songs.js?games");
+  const game = path.join(tmp, "MyGame"); fs.mkdirSync(path.join(game, "Assets"), { recursive: true }); fs.mkdirSync(path.join(game, "ProjectSettings"));
+  const g = S.connectGame(game, {});
+  t("게임 폴더: 엔진 보고 음악 폴더 정하기", g.key === "mygame" && g.music === "Assets/Audio/Music" && S.connectGame(game, { name: "내 게임" }).key === "mygame" && S.listGames().length === 1);
+  const name = "selftest_game_song";
+  const saved = S.saveSong(name, example, { game: g.key });
+  const listed = S.listSongs().find((x) => x.name === name);
+  t("게임 폴더: 새 곡은 게임 폴더에, 목록에 게임으로", saved === path.join(game, "tunesmith", name + ".song.json") && listed?.kind === "game" && listed.game === "mygame" && S.resolveSong({ name }).source === saved);
+  const p1 = S.exportPlace(name, { to: tmp });
+  t("내보내기: 게임 곡은 저장 위치와 상관없이 게임 음악 폴더로", p1.where === "game" && p1.dir === path.join(game, "Assets", "Audio", "Music", name));
+  const moved = S.moveSong(name, null);
+  const p2 = S.exportPlace(name, { to: tmp }), p3 = S.exportPlace(name, {});
+  t("내보내기: 고른 폴더는 <폴더>/tunesmith/<이름>/, 비우면 exports/", moved.endsWith(path.join("songs", name + ".song.json")) && p2.where === "folder" && p2.dir === path.join(tmp, "tunesmith", name) && p3.where === "exports");
+  fs.mkdirSync(p2.dir, { recursive: true }); fs.writeFileSync(path.join(p2.dir, "notes.txt"), "사람이 둔 파일");
+  let taken = false; try { S.exportPlace(name, { to: tmp }); } catch (e) { taken = e.code === "bad_input"; }
+  fs.writeFileSync(path.join(p2.dir, "report.json"), JSON.stringify({ files: ["old.wav", "stems/gone.wav", "../../outside.txt", "report.json"] }));
+  fs.mkdirSync(path.join(p2.dir, "stems")); for (const x of ["old.wav", "stems/gone.wav"]) fs.writeFileSync(path.join(p2.dir, x), "x");
+  fs.writeFileSync(path.join(tmp, "outside.txt"), "x");
+  S.clearLastExport(p2.dir);
+  t("내보내기: 남의 폴더는 멈추고, 지난번 파일만 지움", taken && !fs.existsSync(path.join(p2.dir, "old.wav")) && !fs.existsSync(path.join(p2.dir, "stems/gone.wav")) && fs.existsSync(path.join(p2.dir, "notes.txt")) && fs.existsSync(path.join(tmp, "outside.txt")));
+  let outsideMusic = false; try { S.connectGame(game, { music: "../elsewhere" }); } catch { outsideMusic = true; }
+  S.disconnectGame(g.key);
+  t("게임 폴더: 음악 폴더는 게임 안만, 연결 끊어도 파일은 남음", outsideMusic && S.listGames().length === 0 && fs.existsSync(path.join(game, "tunesmith")));
+  fs.rmSync(S.songPath(name), { force: true });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  delete process.env.TUNESMITH_GAMES;
+}
+
 console.log(`\n${fail ? "실패 있음" : "모두 통과"}: 통과 ${pass}, 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

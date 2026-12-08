@@ -52,7 +52,7 @@ export class Ask {
   state() { return { available: !!findClaude(), ...this.job, seconds: this.job.running ? Math.round((Date.now() - this.startedAt) / 1000) : 0 }; }
 
   // name: 고칠(또는 새로 만들) 곡 이름. 지난번과 다른 곡이면 새 대화를 시작합니다.
-  start(text, name, isNew = false) {
+  start(text, name, isNew = false, game = "") {
     if (this.child) throw new Error("앞의 부탁을 아직 만드는 중입니다");
     const exe = findClaude();
     if (!exe) throw new Error("이 PC에서 Claude를 찾지 못했습니다");
@@ -62,7 +62,7 @@ export class Ask {
     job.song = name;
     job.messages.push({ who: "me", text });
     Object.assign(job, { running: true, doing: "부탁을 읽는 중", error: null, stopped: false });
-    const mcp = { mcpServers: { tunesmith: { command: process.execPath, args: [path.join(this.root, "makerhub", "server.ts")], env: { TUNESMITH_ASK_SONG: name } } } };
+    const mcp = { mcpServers: { tunesmith: { command: process.execPath, args: [path.join(this.root, "makerhub", "server.ts")], env: { TUNESMITH_ASK_SONG: name, ...(game ? { TUNESMITH_ASK_GAME: game } : {}) } } } };
     const args = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default", "--setting-sources", "project",
       "--tools", "Read,Glob,Grep", "--allowedTools", TOOLS.join(","),
       "--strict-mcp-config", "--mcp-config", JSON.stringify(mcp), "--append-system-prompt", rules(name)];

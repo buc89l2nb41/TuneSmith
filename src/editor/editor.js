@@ -243,12 +243,22 @@ function undoRedo(from, to) {
   changed({ immediate: true, noUndo: true });
 }
 
+// 곡 목록: 내 곡 / 게임마다 / 예시로 묶어서 보여 줍니다
+let SONGS = [], GAMES = [];
+const songInfo = (name) => SONGS.find((x) => x.name === name);
 async function loadSongList(select) {
   const list = await api("/api/songs");
-  $("songSel").innerHTML = list.map((s) => `<option value="${s.name}">${s.kind === "example" ? "예시 · " : ""}${s.title} (${s.name})</option>`).join("");
+  SONGS = list;
+  const opt = (s) => `<option value="${s.name}">${esc(s.title)} (${s.name})</option>`;
+  const groups = [["내 곡", list.filter((s) => s.kind === "mine")]];
+  for (const g of [...new Set(list.filter((s) => s.kind === "game").map((s) => s.game))]) groups.push([`게임 · ${list.find((s) => s.game === g).gameName}`, list.filter((s) => s.game === g)]);
+  groups.push(["예시", list.filter((s) => s.kind === "example")]);
+  $("songSel").innerHTML = groups.filter(([, l]) => l.length).map(([label, l]) => `<optgroup label="${esc(label)}">${l.map(opt).join("")}</optgroup>`).join("");
   if (select) $("songSel").value = select;
   return list;
 }
+async function loadGames() { GAMES = await api("/api/games"); return GAMES; }
+const gameQ = (key) => (key ? `?game=${encodeURIComponent(key)}` : "");
 async function openSong(name, { keepA = false } = {}) {
   songName = name;
   song = await api(`/api/song/${name}`);
@@ -1515,25 +1525,32 @@ $("saveBtn").onclick = async () => {
     name = prompt("예시 곡은 songs/에 새 이름으로 저장합니다. 이름(영문):", `${songName}_mine`);
     if (!name) return;
   }
-  await api(`/api/song/${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(song) });
+  const r = await api(`/api/song/${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(song) });
   savedJson = JSON.stringify(song);
   songName = name;
   await loadSongList(name);
   $("saveBtn").classList.remove("dirty");
-  status(`songs/${name}.song.json 에 저장했습니다`);
+  status(`${r.saved} 에 저장했습니다`);
   toast("저장했습니다", "ok");
 };
-$("newBtn").onclick = () => $("newDlg").showModal();
+$("newBtn").onclick = async () => {
+  await loadGames();
+  const cur = songInfo(songName)?.game || "";
+  $("n_game").innerHTML = `<option value="">없음 (songs/)</option>` + GAMES.filter((g) => !g.missing).map((g) => `<option value="${g.key}">${esc(g.name)}</option>`).join("");
+  $("n_game").value = GAMES.some((g) => g.key === cur) ? cur : "";
+  $("newDlg").showModal();
+};
 $("n_ok").onclick = async (e) => {
   e.preventDefault();
   const name = $("n_name").value.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) { alert("이름은 영문·숫자·_·-만 씁니다"); return; }
+  if (SONGS.some((x) => x.name === name)) { alert(`"${name}" 이름의 곡이 이미 있습니다. 다른 이름을 적어 주세요`); return; }
   const s = await post("/api/sketch", { mood: $("n_mood").value, seed: Number($("n_seed").value), banks: $("n_banks").value });
-  await api(`/api/song/${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+  await api(`/api/song/${name}${gameQ($("n_game").value)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
   $("newDlg").close();
   await loadSongList(name);
   await openSong(name);
-  toast(`${{ battle: "전투 변주", menu: "메뉴 변주", calm: "휴식 변주", intense: "긴장 변주", victory: "승리 징글", defeat: "패배 징글" }[kind]}를 새 곡으로 만들었습니다`, "ok");
+  toast("새 곡 초안을 만들었습니다", "ok");
 };
 $("variantSel").onchange = async (e) => {
   const kind = e.target.value;
@@ -1541,18 +1558,105 @@ $("variantSel").onchange = async (e) => {
   if (!kind) return;
   const s = await post("/api/variant", { song, kind });
   const name = `${songName}_${kind}`;
-  await api(`/api/song/${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+  await api(`/api/song/${name}${gameQ(songInfo(songName)?.game)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
   await loadSongList(name);
   openSong(name);
+  toast(`${{ battle: "전투 변주", menu: "메뉴 변주", calm: "휴식 변주", intense: "긴장 변주", victory: "승리 징글", defeat: "패배 징글" }[kind]}를 새 곡으로 만들었습니다`, "ok");
 };
+// ---------------------------------------------------------------- 내보내기 (저장 위치 / 게임 폴더)
+// 게임에 속한 곡은 그 게임의 음악 폴더로 갑니다. 아니면 고른 저장 위치(이 PC에 기억) 안 tunesmith/<이름>/, 비우면 exports/<이름>/.
+const LS = { get: (k, d = "") => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let lastExportDir = "";
+function exportHint() {
+  const to = $("x_to").value.trim().replace(/^"(.*)"$/, "$1").replace(/[\\/]+$/, "");
+  $("x_hint").textContent = to ? `→ ${to}\\tunesmith\\${songName}\\ 에 만듭니다. 같은 곡을 다시 내보내면 같은 폴더를 덮어씁니다.` : `→ TuneSmith의 exports\\${songName}\\ 에 만듭니다.`;
+}
 $("exportBtn").onclick = async () => {
-  status("내보내는 중… (스템 포함)", "busy");
-  toast("내보내는 중입니다. 트랙 수만큼 시간이 걸립니다…", "", 4000);
+  await loadGames().catch(() => {});
+  const info = songInfo(songName), g = info?.kind === "game" ? GAMES.find((x) => x.key === info.game) : null;
+  $("x_game").hidden = !g;
+  $("x_placeBox").hidden = !!g;
+  if (g) $("x_game").innerHTML = `<b>게임 「${esc(g.name)}」의 곡</b>이라 그 게임의 음악 폴더로 바로 내보냅니다.<br><code>${esc(g.musicDir)}\\${songName}\\</code>`;
+  $("x_to").value = LS.get("ts_export_to");
+  $("x_stems").checked = LS.get("ts_export_stems", "1") === "1";
+  $("x_out").hidden = true; $("x_reveal").hidden = true; $("x_ok").disabled = false;
+  exportHint();
+  $("exportDlg").showModal();
+};
+$("x_to").oninput = exportHint;
+$("x_browse").onclick = async () => {
+  try { const r = await post("/api/pick-folder", { start: $("x_to").value }); if (r.folder) { $("x_to").value = r.folder; exportHint(); } }
+  catch (e) { toast(e.message, "err", 4000); }
+};
+$("x_reveal").onclick = () => post("/api/reveal", { dir: lastExportDir }).catch((e) => toast(e.message, "err"));
+$("x_ok").onclick = async () => {
+  const to = $("x_placeBox").hidden ? "" : $("x_to").value.trim(), stems = $("x_stems").checked;
+  if (!$("x_placeBox").hidden) LS.set("ts_export_to", to);
+  LS.set("ts_export_stems", stems ? "1" : "0");
+  $("x_ok").disabled = true;
+  const out = $("x_out"); out.hidden = false; out.className = "xout"; out.textContent = stems ? "내보내는 중입니다. 트랙 수만큼 시간이 걸립니다…" : "내보내는 중입니다…";
+  status("내보내는 중…", "busy");
   try {
-    const r = await post("/api/export", { name: songName, song, stems: true });
-    status(`${r.ok ? "통과" : "검사 실패"} · exports/${songName}/ 에 ${r.files.length}개 · sha ${r.wavSha256.slice(0, 12)}`, r.ok ? "" : "err");
-    toast(r.ok ? `내보냈습니다 · exports/${songName}/ 에 파일 ${r.files.length}개` : "내보냈지만 검사에서 문제가 있습니다. 검사 탭을 보세요", r.ok ? "ok" : "err", 5000);
-  } catch (err) { status("내보내기 오류: " + err.message, "err"); toast("내보내지 못했습니다: " + err.message, "err", 5000); }
+    const r = await post("/api/export", { name: songName, song, stems, to });
+    lastExportDir = r.dir;
+    out.className = "xout" + (r.ok ? "" : " bad");
+    out.innerHTML = `${r.ok ? "내보냈습니다" : "내보냈지만 검사에서 문제가 있습니다. 검사 탭을 보세요"} · 파일 ${r.files.length}개<br><code>${esc(r.dir)}</code>`;
+    $("x_reveal").hidden = false;
+    status(`${r.ok ? "통과" : "검사 실패"} · ${r.dir} 에 ${r.files.length}개 · sha ${r.wavSha256.slice(0, 12)}`, r.ok ? "" : "err");
+    toast(r.ok ? `내보냈습니다 · 파일 ${r.files.length}개` : "내보냈지만 검사에서 문제가 있습니다", r.ok ? "ok" : "err", 4000);
+  } catch (err) { out.className = "xout bad"; out.textContent = "내보내지 못했습니다: " + err.message; status("내보내기 오류: " + err.message, "err"); }
+  $("x_ok").disabled = false;
+};
+
+// ---------------------------------------------------------------- 게임 폴더 연결
+async function drawGames() {
+  await loadGames();
+  $("g_list").innerHTML = GAMES.length ? GAMES.map((g) => `<div class="g${g.missing ? " missing" : ""}"><b>${esc(g.name)}${g.engine ? ` <span class="muted">· ${g.engine}</span>` : ""}${g.missing ? " · 폴더가 없습니다" : ""}</b>
+    <span class="p">곡 설계: ${esc(g.songsDir)}</span><span class="p">음악: ${esc(g.musicDir)}</span><button type="button" data-key="${g.key}">연결 끊기</button></div>`).join("")
+    : `<p class="muted xhint">아직 연결한 게임이 없습니다.</p>`;
+  $("g_list").querySelectorAll("button[data-key]").forEach((b) => (b.onclick = async () => {
+    const g = GAMES.find((x) => x.key === b.dataset.key);
+    if (!confirm(`「${g.name}」 연결을 끊을까요? 게임 폴더의 파일은 지우지 않습니다. 그 게임의 곡은 다시 연결할 때까지 목록에서 빠집니다.`)) return;
+    await post("/api/games/disconnect", { key: g.key });
+    await loadSongList(songName); drawGames();
+  }));
+  // 지금 곡을 어느 게임에 둘지
+  const info = songInfo(songName), box = $("g_move");
+  if (!info || !GAMES.some((g) => !g.missing)) { box.innerHTML = ""; return; }
+  if (info.kind === "example") { box.innerHTML = `<span class="muted">예시 곡은 먼저 저장(내 곡으로)한 뒤 게임에 넣을 수 있습니다.</span>`; return; }
+  box.innerHTML = `<span>지금 곡 <code>${songName}</code>을 둘 곳</span><select id="g_moveSel"><option value="">내 곡 (songs/)</option>${GAMES.filter((g) => !g.missing).map((g) => `<option value="${g.key}">게임 · ${esc(g.name)}</option>`).join("")}</select><button type="button" id="g_moveOk">옮기기</button>`;
+  $("g_moveSel").value = info.game || "";
+  $("g_moveOk").onclick = async () => {
+    const to = $("g_moveSel").value;
+    if ((info.game || "") === to) return;
+    if (JSON.stringify(song) !== savedJson) await api(`/api/song/${songName}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(song) });
+    savedJson = JSON.stringify(song); $("saveBtn").classList.remove("dirty");
+    try { const r = await post(`/api/song/${songName}/move`, { game: to }); await loadSongList(songName); drawGames(); toast("옮겼습니다", "ok"); status(`${r.saved} 로 옮겼습니다`); }
+    catch (e) { toast(e.message, "err", 5000); }
+  };
+}
+async function guessMusic() {
+  const dir = $("g_dir").value.trim().replace(/^"(.*)"$/, "$1");
+  if (!dir) { $("g_hint").textContent = ""; return; }
+  const r = await api(`/api/games/guess?dir=${encodeURIComponent(dir)}`).catch(() => ({ ok: false }));
+  if (!r.ok) { $("g_hint").textContent = "폴더를 찾지 못했습니다"; return; }
+  $("g_music").value = r.music;
+  if (!$("g_name").value.trim()) $("g_name").value = dir.split(/[\\/]/).filter(Boolean).pop();
+  $("g_hint").textContent = r.engine ? `${r.engine} 프로젝트로 보여서 음악 폴더를 ${r.music} 로 정했습니다. 바꿔도 됩니다.` : "엔진을 알아보지 못해 음악 폴더를 audio/music 로 정했습니다. 바꿔도 됩니다.";
+}
+$("gamesBtn").onclick = async () => { $("g_dir").value = ""; $("g_name").value = ""; $("g_music").value = ""; $("g_hint").textContent = ""; await drawGames(); $("gamesDlg").showModal(); };
+$("g_dir").onchange = guessMusic;
+$("g_browse").onclick = async () => {
+  try { const r = await post("/api/pick-folder", { start: $("g_dir").value }); if (r.folder) { $("g_dir").value = r.folder; $("g_name").value = ""; guessMusic(); } }
+  catch (e) { toast(e.message, "err", 4000); }
+};
+$("g_ok").onclick = async () => {
+  try {
+    const g = await post("/api/games/connect", { dir: $("g_dir").value, name: $("g_name").value, music: $("g_music").value });
+    toast(`게임 「${g.name}」을(를) 연결했습니다`, "ok");
+    $("g_dir").value = ""; $("g_name").value = ""; $("g_music").value = ""; $("g_hint").textContent = "";
+    await loadSongList(songName); drawGames();
+  } catch (e) { $("g_hint").textContent = e.message; }
 };
 
 // 에이전트(MCP)가 songs/ 파일을 바꾸면 화면이 따라갑니다. 바뀌기 전 소리는 A(전)로 남습니다.
@@ -1560,6 +1664,7 @@ const es = new EventSource("/api/events");
 es.onmessage = async (ev) => {
   const m = JSON.parse(ev.data);
   if (m.type === "ask") return showAsk(m.ask);
+  if (m.type === "games") { await loadSongList(songName); return loadGames().catch(() => {}); }
   if (m.type !== "song") return;
   await loadSongList(songName);
   // 부탁으로 새 곡이 처음 저장되면 그 곡을 엽니다
@@ -1643,7 +1748,7 @@ ${text}`); status("복사했습니다. Claude 채팅에 붙여넣으세요."); }
         $("saveBtn").classList.remove("dirty");
       }
     }
-    showAsk(await post("/api/ask", { text, song: name, isNew }));
+    showAsk(await post("/api/ask", { text, song: name, isNew, game: isNew ? songInfo(songName)?.game || "" : "" }));
     $("askText").value = "";
   } catch (e) { status("부탁하지 못했습니다: " + e.message, "err"); }
 }

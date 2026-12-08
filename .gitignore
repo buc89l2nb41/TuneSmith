@@ -9,3 +9,5 @@ exports/
 # 부탁하기로 이 PC에서 만든 곡
 songs/tune_*.song.json
 songs/*_mine.song.json
+# 이 PC에 연결한 게임 폴더 목록
+games.json

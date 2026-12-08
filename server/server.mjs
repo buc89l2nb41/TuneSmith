@@ -2,10 +2,11 @@
 // 실행: npm start  →  http://localhost:5191
 import http from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync, watch, statSync } from "node:fs";
+import { execFile } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import path from "node:path";
 import { ROOT, BANK_FILES, bankAvailable } from "../src/node/banks.js";
-import { listSongs, resolveSong, saveSong, SONGS_DIR, NAME_RE } from "../src/node/songs.js";
+import { listSongs, resolveSong, saveSong, moveSong, SONGS_DIR, NAME_RE, listGames, connectGame, disconnectGame, guessGame, gameSongsDir, gameMusicDir, exportPlace, clearLastExport } from "../src/node/songs.js";
 import { catalog, kitList } from "../src/core/instruments.js";
 import { ROLES } from "../src/core/schema.js";
 import { MOOD_NAMES, sketchSong, variant, jingle } from "../src/core/sketch.js";
@@ -24,14 +25,47 @@ let nextId = 1;
 worker.on("message", (m) => { const p = pending.get(m.id); if (!p) return; pending.delete(m.id); m.error ? p.reject(new Error(m.error)) : p.resolve(m); });
 const render = (song, stemsGain) => new Promise((resolve, reject) => { const id = nextId++; pending.set(id, { resolve, reject }); worker.postMessage({ id, song, stemsGain }); });
 
-// SSE: songs/ 파일이 바뀌면 알림
+// SSE: songs/와 연결한 게임의 곡 폴더(<게임>/tunesmith/)에서 곡 파일이 바뀌면 알림
 const clients = new Set();
-let debounce = null;
-watch(SONGS_DIR, (ev, file) => {
+const debounce = new Map();
+const onSongFile = (ev, file) => {
   if (!file || !file.endsWith(".song.json")) return;
-  clearTimeout(debounce);
-  debounce = setTimeout(() => { for (const c of clients) c.write(`data: ${JSON.stringify({ type: "song", name: file.replace(/\.song\.json$/, "") })}\n\n`); }, 120);
-});
+  const name = path.basename(file).replace(/\.song\.json$/, "");
+  clearTimeout(debounce.get(name));
+  debounce.set(name, setTimeout(() => { debounce.delete(name); for (const c of clients) c.write(`data: ${JSON.stringify({ type: "song", name })}\n\n`); }, 120));
+};
+watch(SONGS_DIR, onSongFile);
+const gameWatchers = new Map();
+function watchGames() {
+  const want = new Set();
+  for (const g of listGames()) {
+    const dir = gameSongsDir(g);
+    if (g.missing || !existsSync(dir)) continue;
+    want.add(dir);
+    if (!gameWatchers.has(dir)) try { gameWatchers.set(dir, watch(dir, onSongFile)); } catch {}
+  }
+  for (const [dir, w] of gameWatchers) if (!want.has(dir)) { w.close(); gameWatchers.delete(dir); }
+}
+watchGames();
+const tellGames = () => { watchGames(); for (const c of clients) c.write(`data: ${JSON.stringify({ type: "games" })}\n\n`); };
+
+// Windows 폴더 고르기 창 (이 PC에서만). 시험할 때는 TUNESMITH_PICK에 고를 폴더를 넣습니다.
+let pickOpen = false;
+function pickFolder(start = "") {
+  if (process.env.TUNESMITH_PICK) return Promise.resolve(process.env.TUNESMITH_PICK);
+  if (process.platform !== "win32") return Promise.reject(new Error("폴더 고르기 창은 지금 Windows에서만 열립니다. 경로를 직접 적어 주세요"));
+  if (pickOpen) return Promise.reject(new Error("폴더 고르기 창이 이미 열려 있습니다"));
+  pickOpen = true;
+  const ps = `$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms
+$o=New-Object Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false; Opacity=0; StartPosition='CenterScreen'}; $o.Show(); $o.Activate()
+$d=New-Object Windows.Forms.FolderBrowserDialog; $d.Description='TuneSmith: 폴더를 골라 주세요'; $d.ShowNewFolderButton=$true
+if($env:TS_START -and (Test-Path -LiteralPath $env:TS_START)){$d.SelectedPath=$env:TS_START}
+if($d.ShowDialog($o) -eq 'OK'){$d.SelectedPath}`;
+  return new Promise((ok, bad) => execFile("powershell", ["-NoProfile", "-STA", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")],
+    { encoding: "utf8", timeout: 600000, windowsHide: true, env: { ...process.env, TS_START: String(start).trim().replaceAll("/", "\\") } },
+    (e, out) => { pickOpen = false; e ? bad(new Error("폴더 고르기 창을 열지 못했습니다")) : ok(out.trim()); }));
+}
+const gameOut = (g) => ({ ...g, songsDir: gameSongsDir(g), musicDir: gameMusicDir(g), engine: g.missing ? null : guessGame(g.dir).engine });
 
 // 부탁하기: 일하는 상태가 바뀌면 화면에 알림
 const ask = new Ask(ROOT, { onChange: () => { const st = ask.state(); for (const c of clients) c.write(`data: ${JSON.stringify({ type: "ask", ask: st })}
@@ -76,17 +110,36 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/ask") {
         if (!NAME_RE.test(j.song || "")) return send(res, 400, { error: "곡 이름은 영문·숫자·_·-만 씁니다" });
         if (!String(j.text || "").trim()) return send(res, 400, { error: "부탁할 말을 적어 주세요" });
-        ask.start(String(j.text).slice(0, 4000), j.song, !!j.isNew);
+        ask.start(String(j.text).slice(0, 4000), j.song, !!j.isNew, /^[a-z0-9_]+$/.test(j.game || "") ? j.game : "");
       } else if (p === "/api/ask/stop") ask.stop();
       else if (p === "/api/ask/new") { ask.stop(); ask.clear(); }
       else return send(res, 404, { error: "없음" });
       return send(res, 200, ask.state());
     }
     if (p === "/api/ask") return send(res, 200, ask.state());
+    // 게임 폴더·저장 위치: 이 PC의 파일을 쓰고 창을 여는 일이라 이 PC의 에디터에서만 받습니다
+    if ((p.startsWith("/api/games") || p === "/api/pick-folder" || p === "/api/reveal" || p === "/api/export" || /\/move$/.test(p)) && req.method === "POST" && fromElsewhere(req))
+      return send(res, 403, { error: "이 PC의 에디터에서만 할 수 있습니다" });
+    if (p === "/api/games" && req.method === "GET") return send(res, 200, listGames().map(gameOut));
+    if (p === "/api/games/guess" && req.method === "GET") {
+      const dir = url.searchParams.get("dir") || "";
+      return send(res, 200, existsSync(dir) ? { ok: true, ...guessGame(dir) } : { ok: false });
+    }
+    if (p === "/api/games/connect" && req.method === "POST") { const j = await body(req); const g = connectGame(j.dir, j); tellGames(); return send(res, 200, gameOut(g)); }
+    if (p === "/api/games/disconnect" && req.method === "POST") { const j = await body(req); disconnectGame(j.key); tellGames(); return send(res, 200, { ok: true }); }
+    if (p === "/api/pick-folder" && req.method === "POST") { const j = await body(req); return send(res, 200, { folder: await pickFolder(j.start) }); }
+    if (p === "/api/reveal" && req.method === "POST") {
+      const j = await body(req);
+      if (!existsSync(j.dir || "") || !statSync(j.dir).isDirectory()) return send(res, 400, { error: "폴더가 없습니다" });
+      if (process.platform === "win32") execFile("explorer.exe", [path.resolve(j.dir)], () => {});
+      return send(res, 200, { ok: true });
+    }
     if (p === "/api/songs") return send(res, 200, listSongs());
     let m = /^\/api\/song\/([^/]+)$/.exec(p);
     if (m && req.method === "GET") return send(res, 200, resolveSong({ name: m[1] }).song);
-    if (m && req.method === "PUT") { const j = await body(req); return send(res, 200, { saved: saveSong(m[1], j) }); }
+    if (m && req.method === "PUT") { const j = await body(req); const saved = saveSong(m[1], j, { game: url.searchParams.get("game") || undefined }); watchGames(); return send(res, 200, { saved }); }
+    m = /^\/api\/song\/([^/]+)\/move$/.exec(p);
+    if (m && req.method === "POST") { const j = await body(req); return send(res, 200, { saved: moveSong(m[1], j.game || null) }); }
     if (p === "/api/render" && req.method === "POST") {
       const { song } = await body(req);
       const r = await render(song);
@@ -106,11 +159,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, kind === "victory" || kind === "defeat" ? jingle(song, kind) : variant(song, kind));
     }
     if (p === "/api/export" && req.method === "POST") {
-      const { name, song, stems } = await body(req);
+      const { name, song, stems, to } = await body(req);
       if (!NAME_RE.test(name || "")) return send(res, 400, { error: "이름은 영문·숫자·_·-만 씁니다" });
-      const dir = path.join(ROOT, "exports", name);
-      const rep = makeSong(song, dir, { stems: !!stems, name });
-      return send(res, 200, { dir, ok: rep.ok, summary: rep.summary, files: rep.files, wavSha256: rep.wavSha256 });
+      // 게임에 속한 곡은 그 게임의 음악 폴더로, 저장 위치를 골랐으면 그 안 tunesmith/<이름>/로, 아니면 exports/<이름>/로
+      const place = exportPlace(name, { to });
+      clearLastExport(place.dir);
+      const rep = makeSong(song, place.dir, { stems: !!stems, name });
+      return send(res, 200, { dir: place.dir, where: place.where, game: place.game?.name ?? null, ok: rep.ok, summary: rep.summary, files: rep.files, wavSha256: rep.wavSha256 });
     }
     // 정적 파일: src/, .cache/, exports/, media/
     m = /^\/(src|\.cache|exports|media)\/(.+)$/.exec(p);
@@ -121,7 +176,7 @@ const server = http.createServer(async (req, res) => {
     }
     send(res, 404, { error: "없음" });
   } catch (e) {
-    send(res, 500, { error: e.message });
+    send(res, e.code === "bad_input" ? 400 : 500, { error: e.message });
   }
 });
 server.listen(PORT, "127.0.0.1", () => console.log(`TuneSmith 에디터: http://localhost:${PORT}`));
