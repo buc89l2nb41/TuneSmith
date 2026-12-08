@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuneSmith</title>
+<link rel="stylesheet" href="style.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b7bff'/%3E%3Cstop offset='1' stop-color='%2338c3ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='%23161a22'/%3E%3Cpath d='M9 17.5V6l11-2.5v11.5' stroke='url(%23g)' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='6.5' cy='17.5' r='2.8' fill='url(%23g)'/%3E%3Ccircle cx='17.5' cy='15' r='2.8' fill='url(%23g)'/%3E%3C/svg%3E">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#3ec7ff"/></linearGradient>
+  </defs>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-rew" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M18 6.2v11.6a.8.8 0 0 1-1.25.66L9 13.1a1.3 1.3 0 0 1 0-2.2l7.75-5.36A.8.8 0 0 1 18 6.2z" fill="currentColor"/></symbol>
+  <symbol id="i-cycle" viewBox="0 0 24 24"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3.5 18.5 10l-6 1.8-2.3 6.2z" fill="currentColor" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M16.5 3.5a2.3 2.3 0 0 1 3.3 3.3L8 18.6 3.5 20l1.4-4.5z"/><path d="m14.5 5.5 3.3 3.3"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 20-3.6-3.6a1.4 1.4 0 0 1 0-2L13.6 4.2a1.4 1.4 0 0 1 2 0l4.2 4.2a1.4 1.4 0 0 1 0 2L10.4 20"/><path d="M21 20H7"/><path d="m8.5 9.5 6 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5z" fill="currentColor"/><path d="M19 15.5c.2 1.7 1 2.5 2.5 2.7-1.5.2-2.3 1-2.5 2.8-.2-1.8-1-2.6-2.5-2.8 1.5-.2 2.3-1 2.5-2.7z" fill="currentColor"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.5h11.5l3 3V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M7.5 3.5v4.5h7V3.5"/><path d="M7 20.5v-6h10v6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="m12.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3.5v6h3l4.5 4z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M9 17.5V6l11-2.5v11.5" stroke="url(#g-brand)"/><circle cx="6.5" cy="17.5" r="2.8" fill="url(#g-brand)" stroke="none"/><circle cx="17.5" cy="15" r="2.8" fill="url(#g-brand)" stroke="none"/></symbol>
+  <!-- 악기 갈래 아이콘 -->
+  <symbol id="f-keys" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 12v7M15 12v7"/><path d="M7.5 5v7h3V5M13.5 5v7h3V5" fill="currentColor"/></symbol>
+  <symbol id="f-mallet" viewBox="0 0 24 24"><rect x="4" y="10" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="11" rx="1"/><rect x="16.5" y="4" width="3.5" height="14" rx="1"/><path d="M3 21h18"/></symbol>
+  <symbol id="f-guitar" viewBox="0 0 24 24"><path d="m14 10 6.5-6.5"/><path d="m18.5 2.5 3 3"/><path d="M11.2 9.3a4.3 4.3 0 0 0-5.8.2 3.6 3.6 0 0 0-.7 4.1 3.4 3.4 0 0 1 .4 3.2 3.4 3.4 0 0 0 3.2.4 3.6 3.6 0 0 1 4.1-.7 4.3 4.3 0 0 0 .2-5.8z"/><circle cx="9.3" cy="14.7" r="1.3"/></symbol>
+  <symbol id="f-bass" viewBox="0 0 24 24"><path d="M5 9.5a4.5 4.5 0 1 1 8.6 1.8C12 14.5 8.5 17 4.5 19"/><circle cx="5.8" cy="9.6" r="1.6" fill="currentColor"/><circle cx="18" cy="8" r="1.1" fill="currentColor"/><circle cx="18" cy="13" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="f-strings" viewBox="0 0 24 24"><path d="M9.5 3.5h5"/><path d="M12 3.5v4"/><path d="M9.5 7.5h5c0 2-1.2 2.5-1.2 3.5s2.2 1.3 2.2 4.5a3.5 3.5 0 0 1-7 0c0-3.2 2.2-3.5 2.2-4.5S9.5 9.5 9.5 7.5z"/><path d="M3.5 20.5 20.5 4"/></symbol>
+  <symbol id="f-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></symbol>
+  <symbol id="f-brass" viewBox="0 0 24 24"><path d="M3 10.5h10l6.5-4.5v12L13 13.5H3z"/><path d="M6.5 13.5v3.5M9.5 13.5v3.5"/></symbol>
+  <symbol id="f-reed" viewBox="0 0 24 24"><path d="M9 3h4"/><path d="M11 3v10.5a3.5 3.5 0 0 0 7 0V11h2"/><circle cx="11" cy="7" r=".9" fill="currentColor"/><circle cx="11" cy="10.5" r=".9" fill="currentColor"/></symbol>
+  <symbol id="f-pipe" viewBox="0 0 24 24"><path d="M3 15.5 21 8.5"/><path d="M3.8 17.4 21.8 10.4"/><circle cx="9" cy="14" r=".9" fill="currentColor"/><circle cx="12.5" cy="12.6" r=".9" fill="currentColor"/><circle cx="16" cy="11.3" r=".9" fill="currentColor"/></symbol>
+  <symbol id="f-synth" viewBox="0 0 24 24"><path d="M2 12h3l2.5-6 3 12 3-12 3 12 2.5-6H22"/></symbol>
+  <symbol id="f-perc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="3.5" r="1.4"/><circle cx="20.5" cy="12" r="1.4"/><circle cx="12" cy="20.5" r="1.4"/><circle cx="3.5" cy="12" r="1.4"/></symbol>
+  <symbol id="f-sfx" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="f-drums" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="8" ry="3"/><path d="M4 10v6.5c0 1.7 3.6 3 8 3s8-1.3 8-3V10"/><path d="m5.5 3 5 5M18.5 3l-5 5"/></symbol>
+  <symbol id="i-follow" viewBox="0 0 24 24"><path d="M9 3.5v17"/><path d="M6 3.5h6"/><path d="m14.5 8.5 3.5 3.5-3.5 3.5"/><path d="M12 12h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11"/><path d="m14 4 .7 1.8L16.5 6.5l-1.8.7L14 9l-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/><path d="m19.5 9 .5 1.2 1.2.5-1.2.5-.5 1.3-.5-1.3-1.2-.5 1.2-.5z" fill="currentColor"/></symbol>
+</svg>
+
+<header id="toolbar">
+  <div class="grp brand"><svg class="i logo"><use href="#i-logo"/></svg><span>TuneSmith</span></div>
+  <div class="grp file">
+    <select id="songSel" title="곡 고르기"></select>
+    <button id="newBtn" class="icon" title="분위기로 새 곡 초안"><svg class="i"><use href="#i-plus"/></svg></button>
+    <button id="saveBtn" class="icon" title="songs/에 저장 (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg></button>
+    <span class="sep"></span>
+    <button id="undoBtn" class="icon ghost" title="되돌리기 (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg></button>
+    <button id="redoBtn" class="icon ghost" title="다시 하기 (Ctrl+Y)"><svg class="i"><use href="#i-redo"/></svg></button>
+  </div>
+
+  <div class="grow"></div>
+
+  <div class="grp transport">
+    <button id="rewBtn" class="icon ghost" title="처음으로 (Home)"><svg class="i"><use href="#i-rew"/></svg></button>
+    <button id="stopBtn" class="icon ghost" title="멈춤"><svg class="i"><use href="#i-stop"/></svg></button>
+    <button id="playBtn" class="play" title="재생/멈춤 (Space)"><svg class="i ip"><use href="#i-play"/></svg><svg class="i ipa"><use href="#i-pause"/></svg></button>
+    <button id="followBtn" class="icon ghost on" title="따라가기 (F): 재생할 때 화면이 재생 위치를 따라 흐름"><svg class="i"><use href="#i-follow"/></svg></button>
+    <button id="cycleBtn" class="icon ghost" title="구간 반복 (/) · 눈금자 위쪽을 끌어 구간을 정합니다"><svg class="i"><use href="#i-cycle"/></svg></button>
+  </div>
+  <div class="grp lcd">
+    <div class="pos"><span id="posBars" class="big">1. 1. 1</span><span class="cap">마디 · 박 · 16분</span></div>
+    <div class="pos"><span id="posTime" class="big">0:00.0</span><span class="cap">시간</span></div>
+    <span class="lsep"></span>
+    <label>템포<input id="f_bpm" type="number" min="30" max="260"></label>
+    <label>박자<select id="f_meter"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="5">5/4</option><option value="6">6/4</option><option value="7">7/4</option></select></label>
+    <label>조성<input id="f_key" class="wide" placeholder="D major"></label>
+  </div>
+
+  <div class="grow"></div>
+
+  <div class="grp seg tools" role="group" aria-label="도구">
+    <button data-tool="select" class="icon on" title="선택·옮기기·길이 (1)"><svg class="i"><use href="#i-cursor"/></svg></button>
+    <button data-tool="draw" class="icon" title="그리기 (8)"><svg class="i"><use href="#i-pencil"/></svg></button>
+    <button data-tool="erase" class="icon" title="지우기 (5)"><svg class="i"><use href="#i-eraser"/></svg></button>
+  </div>
+  <div class="grp seg ab" role="group" aria-label="전후 비교">
+    <button id="abA" title="기준(전) 소리 (A)">A</button>
+    <button id="abB" class="on" title="지금(후) 소리 (B)">B</button>
+    <button id="pinBtn" title="지금 소리를 A(기준)로 고정">B→A</button>
+  </div>
+  <div class="grp volume"><svg class="i dim"><use href="#i-vol"/></svg><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="듣는 음량 (곡에는 저장하지 않음)"></div>
+  <div class="grp">
+    <select id="variantSel" title="상황별 변주·징글">
+      <option value="">변주·징글</option>
+      <option value="battle">전투 변주</option><option value="menu">메뉴 변주</option>
+      <option value="calm">휴식 변주</option><option value="intense">긴장 변주</option>
+      <option value="victory">승리 징글</option><option value="defeat">패배 징글</option>
+    </select>
+    <button id="exportBtn" title="exports/<이름>/ 에 WAV·OGG·스템·MIDI·메타"><svg class="i"><use href="#i-export"/></svg><span>내보내기</span></button>
+  </div>
+  <div class="grp">
+    <button id="askBtn" class="ask" title="말로 부탁해서 곡 만들기·고치기 (이 PC에 로그인된 Claude가 합니다)"><svg class="i"><use href="#i-spark"/></svg><span>부탁하기</span></button>
+    <button id="helpBtn" class="icon ghost" title="처음 쓰는 법·단축키 (?)"><svg class="i"><use href="#i-help"/></svg></button>
+  </div>
+  <div id="busyBar" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+  <aside id="inspector">
+    <details open id="insTrack">
+      <summary>트랙</summary>
+      <div id="insTrackBody" class="ins"></div>
+    </details>
+    <details open>
+      <summary>프로젝트</summary>
+      <div class="ins">
+        <label>제목<input id="f_title"></label>
+        <label>분위기<input id="f_mood"></label>
+        <label>시드<input id="f_seed" type="number" min="0"></label>
+        <label>스윙<input id="f_swing" type="range" min="0" max="1" step="0.05"></label>
+        <label>사람 손맛<input id="f_humanize" type="range" min="0" max="1" step="0.05"></label>
+        <label>잔향<input id="f_reverb" type="range" min="0" max="1" step="0.05"></label>
+        <label>라우드니스(LUFS)<input id="f_loudness" type="number" step="0.5"></label>
+        <label>사운드폰트<select id="f_banks"><option value="safe">안전 (MuseScore, MIT)</option><option value="all">전체 (+GeneralUser GS)</option></select></label>
+        <label class="row"><input id="f_loop" type="checkbox"> 루프 곡</label>
+      </div>
+    </details>
+  </aside>
+
+  <section id="project">
+    <div id="projHead">
+      <div class="corner">
+        <div class="rowlbl" style="height:18px">구간</div>
+        <div class="rowlbl" style="height:20px">마디</div>
+        <div class="rowlbl" style="height:18px">화음</div>
+        <button id="addTrack" class="mini" title="트랙 더하기">+ 트랙</button>
+      </div>
+      <canvas id="ruler"></canvas>
+    </div>
+    <div id="renderPill" aria-live="polite"></div>
+    <div id="projBody">
+      <div id="trackHeads"></div>
+      <canvas id="lanes"></canvas>
+    </div>
+    <div id="projFoot">
+      <div class="corner zoom"><button id="zoomOut" class="mini" title="줄이기 (Ctrl+휠)">−</button><button id="zoomFit" class="mini" title="곡 전체 보기">맞춤</button><button id="zoomIn" class="mini" title="키우기 (Ctrl+휠)">+</button></div>
+      <canvas id="overview" title="끌어서 보이는 곳 옮기기"></canvas>
+    </div>
+  </section>
+
+  <aside id="askPanel" hidden>
+    <div class="askHead">
+      <div class="askTitle"><span class="orb"><svg class="i"><use href="#i-spark"/></svg></span><div><b>부탁하기</b><small>말로 적으면 곡을 만들고 고칩니다</small></div></div>
+      <span class="grow"></span>
+      <button id="askNew" class="icon ghost" title="지금까지 나눈 이야기를 잊고 새로 시작"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button id="askClose" class="icon ghost" title="닫기"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="askMode seg" role="radiogroup" aria-label="무엇을 할까요">
+      <label><input type="radio" name="askMode" value="edit" checked><span>지금 곡 고치기</span></label>
+      <label><input type="radio" name="askMode" value="new"><span>새 곡 만들기</span></label>
+    </div>
+    <div id="askLog"></div>
+    <div id="askChips" class="chips"></div>
+    <div id="askDoing"></div>
+    <div class="composer">
+      <textarea id="askText" rows="2" placeholder="예: 비 오는 밤 골목처럼 쓸쓸하게, 피아노와 첼로로 천천히"></textarea>
+      <div class="askBtns">
+        <span class="muted small" title="Shift+Enter 줄바꿈">Enter로 보내기</span><span class="grow"></span>
+        <button id="askStop" hidden>그만 만들기</button>
+        <button id="askSend" class="send" title="보내기 (Enter)"><span>보내기</span><svg class="i"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+    <p id="askNote" class="muted small"></p>
+  </aside>
+</main>
+
+<div id="splitter" title="끌어서 아래 창 높이 바꾸기"></div>
+
+<section id="lower">
+  <nav id="tabs">
+    <button data-tab="key" class="on">키 에디터</button>
+    <button data-tab="mix">믹서</button>
+    <button data-tab="sec">구간·화성</button>
+    <button data-tab="check">검사 <span id="checkBadge" class="badge"></span></button>
+    <button data-tab="ana">분석</button>
+    <button data-tab="text">멜로디 글</button>
+    <button data-tab="json">JSON</button>
+  </nav>
+
+  <div class="tabpane on" id="tab-key">
+    <div class="ktool">
+      <label class="lbl">트랙</label><select id="keyTrack"></select>
+      <label class="lbl">보기</label><select id="keySec" title="구간 하나 또는 곡 전체"></select>
+      <span class="kzoom seg"><button id="keyZoomOut" class="icon" title="줄이기 (Ctrl+휠)">−</button><button id="keyZoomFit" title="보는 범위 전체를 한 화면에">맞춤</button><button id="keyZoomIn" class="icon" title="키우기 (Ctrl+휠)">+</button></span>
+      <span id="keyInfo" class="muted"></span>
+      <span class="grow"></span>
+      <select id="snap" title="격자(스냅): 음표를 옮기고 그릴 때 맞추는 간격"> <option value="1">격자 1/4</option><option value="0.5" selected>격자 1/8</option><option value="0.25">격자 1/16</option> <option value="0.3333333333">셋잇단 1/8</option><option value="0">격자 끔</option> </select>
+      <label class="lbl">새 음 세기</label><input id="keyVel" type="number" min="1" max="127" value="90" class="num">
+      <button id="keyQuant" title="고른 음(없으면 전부)을 격자에 맞춤 (Q)">격자 맞춤</button>
+      <button id="keyAuto" title="이 구간을 생성기 음표로 되돌리기">생성기로 되돌리기</button>
+    </div>
+    <canvas id="keyCanvas" tabindex="0"></canvas>
+    <canvas id="keyOver" title="끌거나 눌러서 보이는 곳 옮기기 · Shift+휠로도 옆으로 넘김"></canvas>
+  </div>
+
+  <div class="tabpane" id="tab-mix"><div id="mixer"></div></div>
+
+  <div class="tabpane" id="tab-sec">
+    <div class="secbar">
+      <label>순서(form)<input id="f_form" placeholder="A B A C"></label>
+      <button id="addSec">+ 구간</button>
+      <span class="muted small">화성 진행: 마디는 |, 한 마디에 여럿이면 박을 나눔, - 는 앞 화음 이어감. 로마 숫자는 쓰지 않습니다.</span>
+    </div>
+    <div id="sections"></div>
+  </div>
+
+  <div class="tabpane" id="tab-check">
+    <div id="summary" class="summary"></div>
+    <ul id="checks" class="checks"></ul>
+  </div>
+
+  <div class="tabpane" id="tab-ana">
+    <div class="ana">
+      <div><div class="cap">파형 (위 A 전 · 아래 B 후) <span id="abInfo" class="muted"></span></div><canvas id="wave"></canvas></div>
+      <div class="anarow">
+        <div><div class="cap">스펙트로그램 (40Hz–16kHz)</div><canvas id="spectro"></canvas></div>
+        <div><div class="cap">실시간 스펙트럼</div><canvas id="live"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabpane" id="tab-text">
+    <div class="ktool">
+      <label class="lbl">트랙</label><select id="melTrack"></select>
+      <label class="lbl">구간</label><select id="melSec"></select>
+      <span id="melNote" class="muted"></span>
+      <span class="grow"></span>
+      <button id="melApply">적용</button>
+    </div>
+    <textarea id="melText" spellcheck="false"></textarea>
+    <p class="muted small">음:박 길이 (F#5:1, A5:.5, r:1 쉼표, | 마디 줄, D5+F#5 동시, @90 세기). 에이전트가 쓰는 형식과 같습니다.</p>
+  </div>
+
+  <div class="tabpane" id="tab-json">
+    <div class="ktool"><span class="muted">곡 설계 파일(song.json) 그대로입니다.</span><span class="grow"></span><button id="jsonApply">적용</button></div>
+    <textarea id="json" spellcheck="false"></textarea>
+  </div>
+</section>
+
+<footer id="statusbar">
+  <span id="status" class="status">준비</span>
+  <span class="grow"></span>
+  <span id="sbInfo" class="muted"></span>
+</footer>
+
+<dialog id="newDlg">
+  <form method="dialog">
+    <h2>분위기로 새 곡</h2>
+    <label>분위기 말<input id="n_mood" value="밝은 정원 산책"></label>
+    <label>시드<input id="n_seed" type="number" value="1"></label>
+    <label>이름(영문)<input id="n_name" value="my_song"></label>
+    <label>사운드폰트<select id="n_banks"><option value="safe">안전 (MuseScore)</option><option value="all">전체</option></select></label>
+    <div class="btns"><button value="cancel">닫기</button><button id="n_ok" value="ok">만들기</button></div>
+  </form>
+</dialog>
+<dialog id="helpDlg">
+  <form method="dialog">
+    <div class="helpHero"><svg class="i logo big"><use href="#i-logo"/></svg><div><h2>TuneSmith 처음 쓰기</h2><p class="muted">실제 악기 소리로 게임 음악을 만들고 고치는 편집기입니다.</p></div></div>
+    <ol class="steps">
+      <li><b><svg class="i"><use href="#i-spark"/></svg> 말로 부탁하기</b><span>오른쪽 위 <em>부탁하기</em>에 “보스전처럼 웅장하게”처럼 적으면 곡을 만들거나 고칩니다.</span></li>
+      <li><b><svg class="i"><use href="#i-play"/></svg> 듣기</b><span><kbd>Space</kbd>로 재생합니다. 눈금자 위쪽을 끌면 그 부분만 되풀이합니다.</span></li>
+      <li><b><svg class="i"><use href="#i-pencil"/></svg> 직접 고치기</b><span>트랙의 구간 블록을 두 번 누르면 아래 키 에디터에서 음을 그리고 옮깁니다. 고치면 몇 초 뒤 새 소리가 들립니다.</span></li>
+      <li><b><svg class="i"><use href="#i-export"/></svg> 내보내기</b><span>게임에 넣을 WAV·OGG·스템·MIDI를 <code>exports/</code>에 만듭니다.</span></li>
+    </ol>
+    <h3>단축키</h3>
+    <div class="keys">
+      <span><kbd>Space</kbd> 재생·멈춤</span><span><kbd>Home</kbd> 처음으로</span><span><kbd>/</kbd> 구간 반복</span><span><kbd>F</kbd> 따라가기</span><span><kbd>A</kbd> <kbd>B</kbd> 전·후 비교</span>
+      <span><kbd>1</kbd> 선택 <kbd>8</kbd> 그리기 <kbd>5</kbd> 지우기</span><span><kbd>Q</kbd> 격자 맞춤</span><span><kbd>Delete</kbd> 음 지우기</span><span><kbd>↑</kbd><kbd>↓</kbd> 반음 (Shift 옥타브)</span>
+      <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> 저장</span><span><kbd>Ctrl</kbd>+휠 확대</span><span><kbd>?</kbd> 이 창</span>
+    </div>
+    <div class="btns"><button value="ok" class="primary">시작하기</button></div>
+  </form>
+</dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

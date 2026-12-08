@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "title": "Garden Stroll",
+  "mood": "밝고 따뜻한 정원 산책, 들판 배경음",
+  "seed": 11,
+  "key": "D major",
+  "bpm": 104,
+  "meter": 4,
+  "swing": 0.15,
+  "banks": "safe",
+  "loudness": -16,
+  "loop": true,
+  "sections": {
+    "A": { "bars": 8, "chords": "D | A/C# | Bm | G | D | A/C# | G | A", "energy": 0.55 },
+    "B": { "bars": 8, "chords": "G | A | F#m | Bm | Em | A | G A | D", "energy": 0.75 }
+  },
+  "form": ["A", "B"],
+  "tracks": [
+    { "id": "flute", "instrument": "flute", "role": "melody", "volume": 0.78, "pan": 0.1 },
+    { "id": "guitar", "instrument": "nylon_guitar", "role": "strum", "style": "folk", "volume": 0.62, "pan": -0.35 },
+    { "id": "piano", "instrument": "piano", "role": "arpeggio", "style": "broken8", "volume": 0.5, "pan": 0.3, "in": ["B"] },
+    { "id": "strings", "instrument": "slow_strings", "role": "pad", "volume": 0.5 },
+    { "id": "bass", "instrument": "finger_bass", "role": "bass", "style": "root5", "volume": 0.72 },
+    { "id": "drums", "instrument": "drums", "role": "drums", "style": "light", "volume": 0.6 }
+  ]
+}

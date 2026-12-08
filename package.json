@@ -1,0 +1,21 @@
+{
+  "name": "tunesmith",
+  "version": "0.1.0",
+  "description": "Game music tool: composes with real sampled instruments (SoundFont), deterministic arrangement, loop-safe export, checker, MCP/MakerHub plugin.",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "dev": "node server/server.mjs",
+    "makerhub": "node makerhub/server.ts",
+    "make": "node tools/make.mjs",
+    "test": "node tools/selftest.mjs"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright-core": "1.49",
+    "spessasynth_core": "^4.4.16",
+    "zod": "^3.25.76"
+  },
+  "private": true
+}

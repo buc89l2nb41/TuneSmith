@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 1,
+  "id": "tunesmith",
+  "name": "TuneSmith",
+  "summary": "실제 악기 샘플(사운드폰트)로 게임 음악을 만듭니다. 분위기로 곡 초안을 쓰고(song_sketch), 고쳐 저장하고(song_save), 연주해 끊김 없는 루프 WAV·OGG·스템·MIDI·박자 정보로 내보내고(song_make), 검사합니다(song_check). 상황별 변주와 징글도 만듭니다(song_variant). 같은 곡 설계면 같은 WAV가 나옵니다.",
+  "requires": { "node": ">=22.18" },
+  "install": {
+    "check": ["node_modules/@modelcontextprotocol/sdk", "node_modules/spessasynth_core", "banks/musescore/MuseScore_General.sf2"],
+    "command": "npm install && node tools/get-banks.mjs"
+  },
+  "mcp": { "command": "node makerhub/server.ts" },
+  "env": [],
+  "files": {
+    "inputs": ["json"],
+    "outputs": ["wav", "ogg", "mid", "json", "png"],
+    "outputDir": "outputs/makerhub",
+    "import": ["*.wav", "*.ogg", "*.mid", "*.loop.json", "*.beats.json", "*.song.json", "stems/*"]
+  },
+  "actions": {
+    "instrument_list": { "paid": false, "produces": ["json"], "test": { "arguments": {} } },
+    "song_list": { "paid": false, "produces": ["json"], "test": { "arguments": {} } },
+    "song_sketch": { "paid": false, "produces": ["json"], "test": { "arguments": { "mood": "밝은 정원 산책", "seed": 3 } } },
+    "song_save": { "paid": false, "produces": ["json"] },
+    "song_get": { "paid": false, "produces": ["json"], "test": { "arguments": { "name": "garden_stroll" } } },
+    "song_variant": { "paid": false, "produces": ["json"], "test": { "arguments": { "name": "garden_stroll", "kind": "battle" } } },
+    "song_make": {
+      "paid": false,
+      "produces": ["wav", "ogg", "mid", "json", "png"],
+      "test": { "arguments": { "name": "garden_stroll" } },
+      "cancelTest": { "arguments": { "name": "garden_stroll", "stems": true } }
+    },
+    "song_check": {
+      "paid": false,
+      "produces": ["json"],
+      "test": { "arguments": { "dir": "exports/garden_stroll" }, "requiresFiles": ["exports/garden_stroll/garden_stroll.wav"] }
+    }
+  },
+  "docs": ["README.md", "docs/DESIGN.md"]
+}
