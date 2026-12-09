@@ -21,15 +21,15 @@
 - 출력은 확정적입니다. 같은 곡 설계(시드 포함)면 같은 WAV 바이트가 나옵니다(같은 프로세스, 새 프로세스 모두 `npm test`로 확인).
 - 에이전트는 곡 설계를 쓰고, 검사기가 판정합니다. 소리의 좋고 나쁨은 사람이 들어서 정합니다.
 
-## 곡 설계 형식 (format 3)
+## 곡 설계 형식 (format 4)
 
 ```json
 {
-  "format": 3,                       // 1·2도 그대로 읽음 (2에서 notes에 음표 목록이 더해짐, 3에서 트랙별 bank가 빠짐)
+  "format": 4,                       // 1~3도 그대로 읽음 (2: notes에 음표 목록, 3: 트랙별 bank 빠짐, 4: 미끄러지는 음·라가 음계)
   "title": "Sunlit Garden",
   "mood": "햇살 드는 정원",          // 기록용
   "seed": 21,                         // 생성기·흔들림의 시드
-  "key": "D major",                   // major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor
+  "key": "D major",                   // major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor, 북인도 타트 bilawal, yaman, khamaj, kafi, asavari, bhairavi, bhairav, todi, purvi, marwa
   "bpm": 104,
   "meter": 4,                         // 한 마디 박 수 (2~7, 박 = 4분음표)
   "swing": 0.12,                      // 0~1, 1이면 8분음표 셋잇단 스윙
@@ -53,6 +53,10 @@
 - 화성 진행: 마디는 `|`, 한 마디에 화음이 여럿이면 빈칸(박을 똑같이 나눔), `-`·`%`는 앞 화음 이어가기. 진행이 섹션보다 짧으면 되풀이합니다(4마디 × 2).
 - 화음 이름: `D`, `Bm`, `F#m7`, `Gmaj7`, `A7sus4`, `Cadd9`, `Bdim`, `Bm7b5`, `A/C#` 등.
 - 멜로디 글 표기: `음:박` (`F#5:1`, `A5:.5`, `D6:h.`), 쉼표 `r:1`, 동시 `D5+F#5:2`, 세기 `@90`, 마디 줄 `|`(넣으면 마디 경계인지 검사).
+- 미끄러지는 음(형식 4, 인도 음악의 미인드): 글 표기 `A4:1>C5`(세기는 뒤에 `A4:1>C5@90`), 음표 목록은 5번째 값 `[박, 길이, 음, 세기, 3]`(반음 수) 또는 `{ "to": 3, "from": 0.25, "until": 0.75 }`(음 길이의 25%~75% 동안 옮김, 기본값).
+  - 한 음에서 ±12반음 안. 연주는 그 트랙 채널의 피치 벤드(범위 ±12반음)로 하므로 한 줄 멜로디에 씁니다(같은 트랙의 겹친 음은 같이 움직입니다). MIDI 파일에도 피치 벤드로 들어갑니다.
+  - 미끄러지는 음이 없는 트랙은 벤드 범위를 바꾸지 않아, 예전 곡의 소리는 그대로입니다(2026-12-09, 곡 10개 WAV 해시 같음 확인).
+- 라가 음계는 쓰는 음(타트)만 정합니다. 라가의 오르내림 규칙·중심음·꾸밈은 멜로디를 쓰는 사람·에이전트가 지킵니다.
 - `notes[구간]`은 글 표기(문자열) 또는 음표 목록 `[[박, 길이, 음, 세기], ...]`입니다. 모든 역할(드럼 포함)에 쓸 수 있고, 있으면 그 구간은 생성기 대신 이 음을 연주합니다.
   - 음표 목록: 박은 구간 처음부터, 길이는 실제로 울리는 박 수(레가토 1로 연주), 음은 MIDI 번호(드럼은 GM 드럼 번호, `octave` 적용 안 함) 또는 이름(`"D4"`, `octave` 적용).
   - 키 에디터가 쓰는 형식이 음표 목록입니다. 생성기 음표는 연주 결과의 `parts[트랙][구간]`에 같은 형식으로 나오므로, 그대로 넣으면 같은 음 높이·길이가 됩니다(`npm test`의 "음표 목록으로 고정").
@@ -69,7 +73,7 @@
 | arpeggio | up8, updown8, up16, broken8, harp | 분산 화음 |
 | strum | folk, pop8, ballad, waltz, fingerpick, power8, funk16 | 기타: 근음부터 3~7반음 간격으로 6줄처럼 쌓고, 다운/업 스트로크마다 줄 사이 12~20ms |
 | bass | root, root8, root5, walking, octave, syncop, sub, funk | 워킹은 다음 근음으로 반음 접근. sub는 킥 자리에 긴 808식 저음, funk는 16분 당김음 |
-| drums | pop, rock, halftime, four, shuffle, brush, march, tribal, light, orchestral, boombap, trap, lofi, funk | 16분 칸 패턴(trap은 32분 하이햇 롤), 섹션 끝 필인, 섹션 첫 박 크래시. 드럼 세트(kit): standard, room, power, electronic, tr808, jazz, brush, orchestra |
+| drums | pop, rock, halftime, four, shuffle, brush, march, tribal, light, orchestral, boombap, trap, lofi, funk, 인도 장단 keherwa(8박), dadra(6박, 3/4), teentaal(16박, 네 마디에 한 바퀴), chaal(돌락풍) | 16분 칸 패턴(trap은 32분 하이햇 롤), 섹션 끝 필인, 섹션 첫 박 크래시. 드럼 세트(kit): standard, room, power, electronic, tr808, jazz, brush, orchestra |
 | ostinato | 8th, 16th | 근음·5음 반복(현악·피치카토) |
 
 ### 멜로디 생성기
@@ -88,6 +92,10 @@
   - 같은 자리(프로그램·뱅크)에 두 사운드폰트가 같은 이름이면 하나로, 이름이 다르면 사운드폰트마다 따로 둡니다. 한쪽에만 있으면 `banks`에 그쪽만 적습니다.
   - 사운드폰트는 곡 전체의 `banks` 하나로 고릅니다(형식 3, 2026-12-08 사용자 결정: 트랙마다 고르지 않음). `resolveBank`가 트랙마다 정합니다: 고른 쪽에 그 악기가 없으면 있는 쪽으로 바꾸고, GeneralUser 전용인데 곡이 `safe`면 곡 설계 오류입니다. 예전 곡의 트랙별 `bank`는 읽지 않습니다.
   - 뺀 것: MuseScore의 파트별 현악(Violins/Violas/Celli/Basses, 35개)과 "… Expr." 음색(77개). 같은 음·같은 세기로 치면 원래 음색과 소리가 똑같았습니다(2026-12-08, Windows 10 PC).
+  - TuneSmith India(`banks/india/TuneSmith_India.sf2`): `node tools/get-banks.mjs --only india`가 `tools/packs/india.sources.json`에 적힌 저장소·커밋에서 CC0 샘플만 받아(git 해시 확인) `tools/build-india.mjs`로 묶습니다. 악기 sitar_india, shehnai, harmonium, 드럼 세트 tabla, dholak. CC0이라 `safe`에서도 씁니다.
+    - 음 높이는 샘플마다 YIN으로 재서 사운드폰트의 기준음·센트를 정했습니다(셰나이 원본 SFZ는 두 옥타브 낮게 적혀 있어 +24). 셰나이·하모늄은 지속음 구간을 찾아 루프를 만들었습니다.
+    - 타블라 건반은 볼 이름(ghe, ke, na, tun, te, re, tas, manjira)으로 `DRUM`에 있고, 키 에디터 건반에도 그 이름이 나옵니다. 장단 패턴은 볼(다 = 게 + 나 …)을 건반으로 바꿉니다.
+    - 원본에 없던 것: 탄푸라·돌(dhol)은 CC0 녹음을 찾지 못해 넣지 않았습니다. 돌락은 프레임 드럼으로 흉내 냅니다.
   - 행진 타악 세트(MuseScore 56~59·95·96)는 GM 드럼 자리가 아니라 따로 정한 건반에 소리가 있어, 드럼 패턴보다 직접 쓴 음표에 맞습니다(`nonGM`).
 - `node --max-old-space-size=12000 tools/check-sounds.mjs`: 모든 악기·드럼 세트를 쓸 수 있는 사운드폰트마다 잠깐 연주해, 소리가 나는지와 변형이 기본 음색과 다른지 봅니다. 샘플을 모두 풀어 놓아 메모리를 많이 씁니다.
 - 같은 채널·같은 음이 겹치면 앞 음을 뒤 음 직전에 끝냅니다(noteOff가 새 음을 끊지 않게).
@@ -153,6 +161,22 @@
 - 내보낼 폴더가 이미 있는데 `report.json`(TuneSmith가 만든 표시)이 없으면 덮어쓰지 않고 멈춥니다. 다시 내보낼 때는 지난번 `report.json`의 `files`만 지우고 새로 씁니다(없어진 트랙의 스템이 남지 않게, 그 밖의 파일은 그대로).
 - 고른 저장 위치는 브라우저(이 PC)에 기억합니다. "찾아보기"는 서버가 Windows 폴더 고르기 창을 띄웁니다(`/api/pick-folder`, 시험용 `TUNESMITH_PICK`). 폴더를 쓰거나 창을 여는 API는 이 PC의 에디터에서 온 요청만 받습니다.
 - 부탁하기로 새 곡을 만들 때 게임 곡을 열어 두었으면 새 곡도 그 게임 폴더에 저장합니다(MCP 환경 변수 `TUNESMITH_ASK_GAME`). MakerHub에서 부르는 `song_make`는 지금처럼 작업 폴더(`outputs/makerhub/<작업>/`)에만 쓰고, 프로젝트로 가져오는 일은 허브가 합니다.
+
+## 받은 소리 묶음 (src/node/packs.js, sfbuild.js)
+목록에 없는 악기는 "부탁하기"의 Claude가 인터넷에서 녹음 샘플을 찾아 MCP `sound_add`로 넣습니다. 사람에게 묻지 않고 받습니다(2026-12-09 사용자 결정).
+- 라이선스: CC0·퍼블릭 도메인·CC BY(3.0·4.0)만 받습니다. 비상업(NC)·변경 금지(ND)·동일 조건(SA)은 받지 않습니다.
+  - `license.url`의 글을 도구가 직접 읽어 그 라이선스 문구가 있는지 확인하고, 찾은 문구를 `pack.json`의 `license.quote`에 남깁니다. 없으면 받지 않습니다.
+  - 곡의 `cc0Only: true`(에디터 프로젝트의 "받은 소리는 CC0·퍼블릭 도메인만")면 CC BY 소리를 쓰는 트랙은 곡 설계 오류입니다. 부탁하기도 CC0·퍼블릭 도메인만 찾습니다. MuseScore·GeneralUser 사운드폰트는 이 설정과 상관없습니다(곡의 `banks`로 고름).
+  - 받은 소리를 쓴 곡을 내보내면 `CREDITS.txt`(만든 사람·라이선스·출처)가 생기고 `report.json`의 `credits`에도 들어갑니다. CC BY는 "출처 표시 필요"로 적힙니다.
+- 받기: https만, 파일 300개·한 파일 150MB·합쳐 600MB까지. zip은 `tar -xf`로 풉니다. 받은 파일은 소리로만 읽습니다(ffmpeg). 받은 파일의 sha256을 `pack.json`에 적습니다. 실패하면 받은 소리 파일 목록을 돌려주고, 다시 부르면 이미 받은 파일은 다시 받지 않습니다.
+- 묶기: 선율 악기는 샘플마다 음높이를 재서(YIN) 그 건반에 두고, 이웃 샘플과 가운데에서 건반을 나눕니다. 파일 이름의 음은 재지 못했을 때만 씁니다.
+  - 받은 소리는 이름과 실제 음이 한 옥타브 다른 경우가 있었습니다(VCSL 오카리나 일부, SFZ Instruments 얼후 전부. 얼후는 잰 값 D4가 실제 개방현 음과 맞음). 이름과 다른 샘플은 `report.json`의 `nameOff`에 남습니다.
+  - `sustain: true`(길게 끄는 소리)면 반복 구간을 만들어 길게 끌 수 있게 합니다. 타악기(kit)는 건반 하나에 소리 하나, 놓은 뒤 천천히 줄게 합니다.
+  - 넣은 뒤 악기마다 한 음을 연주해 소리가 나는지 보고, 안 나면 넣지 않습니다.
+- 결과: `banks/packs/<id>/` (`src/` 받은 원본, `<id>.sf2`, `pack.json`, `LICENSE.txt`, `report.json`). 사운드폰트 이름은 `pack_<id>`이고, `refreshPacks()`가 연주·목록 전에 `pack.json`이 바뀌었는지 보고 다시 등록합니다. 에디터는 SSE `packs`로 악기 목록을 다시 읽습니다.
+- 같은 입력이면 같은 `.sf2` 바이트가 나오게 사운드폰트의 만든 날을 고정했습니다.
+- 에디터의 소리 단추(곡 고르기 옆): 받은 묶음과 라이선스·만든 사람·출처를 보고, 지우거나, 인도 악기를 받습니다(`tools/get-banks.mjs --only india`).
+- 확인(2026-12-09, i7-8086K · Windows 10): VCSL 오카리나 10개 파일(9.2MB) 받아 묶기 약 2.4초. 부탁하기에 "얼후로 쓸쓸한 저녁 강가 곡"을 부탁 → Claude가 SFZ Instruments의 CC0 얼후 샘플(GitHub)을 찾아 `sound_add`로 넣고 곡을 써서 저장(`songs/evening_river`, 검사 17/17).
 
 ## MCP 도구 (makerhub/server.ts, 모두 무료)
 `instrument_list`, `song_list`, `song_sketch`, `song_save`, `song_get`, `song_variant`, `song_make`(워커 스레드, 취소 가능), `song_check`(워커 스레드).

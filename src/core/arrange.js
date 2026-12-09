@@ -8,6 +8,7 @@
 import { normalizeSong, totalBeats } from "./schema.js";
 import { parseProgression, voiceChord, nearest, midiToName, noteToMidi } from "./theory.js";
 import { parseMelody, formatMelody } from "./notation.js";
+import { readGlide } from "./glide.js";
 import { instrument, KITS, DRUM, resolveBank } from "./instruments.js";
 import { stream, pick } from "./rng.js";
 
@@ -146,13 +147,17 @@ function explicitNotes(t, ctx, errors, vel) {
       const p = typeof e[2] === "number" ? e[2] : noteToMidi(String(e[2]));
       if (p === null || !(+e[1] > 0)) continue;
       const pitch = typeof e[2] === "number" ? p : p + shift; // 숫자 음은 그대로(피아노롤이 쓰는 형식), 이름은 octave 적용
-      out.push({ beat: +e[0], beats: +e[1], pitch, vel: clamp(Math.round(e[3] ?? vel), 1, 127), legato: 1 });
+      const glide = t.role === "drums" ? null : readGlide(e[4]);
+      out.push({ beat: +e[0], beats: +e[1], pitch, vel: clamp(Math.round(e[3] ?? vel), 1, 127), legato: 1, ...(glide ? { glide } : {}) });
     }
     return out;
   }
   const m = parseMelody(v);
   for (const e of m.errors) errors.push(`${t.id}/${ctx.name}: ${e}`);
-  for (const n of m.notes) for (const p of n.pitches) out.push({ beat: n.beat, beats: n.beats, pitch: p + shift, vel: n.vel ?? vel });
+  for (const n of m.notes) for (const p of n.pitches) {
+    const glide = t.role === "drums" ? null : readGlide(n.glide);
+    out.push({ beat: n.beat, beats: n.beats, pitch: p + shift, vel: n.vel ?? vel, ...(glide ? { glide, legato: 1 } : {}) });
+  }
   return out;
 }
 
@@ -394,10 +399,38 @@ const DRUMS = {
   lofi: { kick: "x.....x...x.....", rim: "....x.......x...", hihat: "x.o.x.o.x.o.xoo." },
   funk: { kick: "x.....x...x..x..", snare: "....x..o.o..x..o", hihat: "xoxoxoxoxoxoxoxo" },
 };
+// 인도 장단(탈): 볼(bol, 입으로 외는 북 소리) → 타블라 건반. 다 = 게(바얀) + 나(다얀), 딘 = 게 + 툰, 틴 = 툰만, 타 = 나.
+// 대문자 볼은 세게, 소문자는 약하게. 한 장단이 여러 마디에 걸치면 마디를 이어서 셉니다(SPAN).
+const BOL = { dha: ["ghe", "na"], dhin: ["ghe", "tun"], dhi: ["ghe", "tun"], tin: ["tun"], ta: ["na"], na: ["na"], ge: ["ghe"], ke: ["ke"], ka: ["ke"], ti: ["te"], te: ["te"], re: ["re"], tun: ["tun"] };
+function taal(bols, cellsPerMatra) {
+  const list = bols.split(/\s+/).filter((b) => b !== "|");
+  const lines = {};
+  list.forEach((b, m) => {
+    if (b === "-") return;
+    for (const drum of BOL[b.toLowerCase()] || []) {
+      lines[drum] ||= Array(list.length * cellsPerMatra).fill(".");
+      lines[drum][m * cellsPerMatra] = b[0] === b[0].toUpperCase() ? "x" : "o";
+    }
+  });
+  return Object.fromEntries(Object.entries(lines).map(([k, v]) => [k, v.join("")]));
+}
+Object.assign(DRUMS, {
+  // 케흐르와 8박: 한 마디(4/4)에 8분음표 8개
+  keherwa: taal("Dha ge na ti | Na ka Dhi na", 2),
+  // 다드라 6박: 3/4 한 마디에 8분음표 6개
+  dadra: taal("Dha Dhi na | Dha ti na", 2),
+  // 틴탈 16박: 4분음표 하나가 한 박, 네 마디에 걸쳐 한 바퀴. 셋째 묶음(칼리)은 바얀 없이
+  teentaal: taal("Dha Dhin dhin Dha | Dha Dhin dhin Dha | Dha Tin tin Ta | Ta Dhin dhin Dha", 4),
+  // 돌락풍 차알(8분 흔들림): 큰 북·작은 북
+  chaal: { dholak_big: "x.....x.x.....o.", dholak_small: "..x.o...o.x.o.x.", dholak_small_hand: "...o.......o...." },
+});
+DRUMS.teentaal.manjira = "x" + ".".repeat(63);
+const SPAN = new Set(["teentaal"]);
+const INDIAN = new Set(["keherwa", "dadra", "teentaal", "chaal"]);
 // 필인을 넣지 않는 스타일, 첫 박 크래시를 넣지 않는 스타일, 하이햇을 16분으로 더 채우지 않는 스타일
-const NO_FILL = new Set(["light", "orchestral", "lofi"]);
-const NO_CRASH = new Set(["light", "brush", "orchestral", "lofi", "trap"]);
-const NO_DOUBLE = new Set(["shuffle", "trap", "funk", "boombap"]);
+const NO_FILL = new Set(["light", "orchestral", "lofi", ...INDIAN]);
+const NO_CRASH = new Set(["light", "brush", "orchestral", "lofi", "trap", ...INDIAN]);
+const NO_DOUBLE = new Set(["shuffle", "trap", "funk", "boombap", ...INDIAN]);
 
 function drums(ctx) {
   const out = [];
@@ -412,12 +445,12 @@ function drums(ctx) {
     for (const [drum, line] of Object.entries(pat)) {
       for (let i = 0; i < cells; i++) {
         if (fill && i >= cells - 4) continue;
-        const ch = line[i % line.length];
+        const ch = line[(SPAN.has(style) ? bar * cells + i : i) % line.length];
         if (ch === ".") continue;
         // 기운이 낮으면 약한 타를 빼고, 높으면 16분 하이햇을 더함
         if (ch === "o" && e < 0.35) continue;
         let v = ch === "x" ? vel : vel - 22;
-        if (drum === "hihat" || drum === "shaker") v -= 12;
+        if (drum === "hihat" || drum === "shaker" || drum === "manjira") v -= 12;
         if (ch === "r") {
           // 롤: 32분 두 번 (기운이 낮으면 한 번만)
           v = vel - 26;

@@ -4,12 +4,13 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { arrange } from "../core/arrange.js";
+import { usedPacks, PACK_LICENSES } from "../core/instruments.js";
 import { scoreToMidi } from "../core/midi.js";
 import { renderScore } from "../render/render.js";
 import { master } from "../render/master.js";
 import { encodeWav } from "../render/wav.js";
 import { checkScore, checkAudio, summarize } from "../check/check.js";
-import { banksFor, BANK_FILES } from "./banks.js";
+import { banksFor, BANK_FILES, refreshPacks } from "./banks.js";
 import { songPicture } from "./picture.js";
 
 export const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -21,8 +22,21 @@ export function ffmpegPath() {
   return r.status === 0 ? "ffmpeg" : null;
 }
 
+/** 내보내기 폴더의 CREDITS.txt: 곡에 쓴 받은 소리의 출처·라이선스 */
+export function creditsText(title, credits) {
+  const need = credits.filter((c) => c.attribution);
+  return [
+    `"${title}"에 쓴 악기 소리 출처`,
+    need.length ? "아래 중 \"출처 표시 필요\"인 소리는 게임 크레딧(또는 설명)에 출처를 적어야 합니다." : "모두 조건 없이 쓸 수 있는 소리(CC0·퍼블릭 도메인)입니다. 출처는 참고로 적어 둡니다.",
+    "",
+    ...credits.map((c) => `- ${c.title}: ${c.credit}\n  라이선스: ${c.licenseKo}${c.attribution ? " ← 출처 표시 필요" : ""}\n  출처: ${c.source}`),
+    "",
+  ].join("\n");
+}
+
 /** 곡 설계 하나를 연주하고 마스터링한 결과(파일 쓰기 없음) */
 export function renderSong(songJson, opts = {}) {
+  refreshPacks();
   const score = arrange(songJson);
   const scoreItems = checkScore(score);
   if (score.errors.length) return { score, scoreItems, pcm: null };
@@ -103,8 +117,12 @@ export function makeSong(songJson, outDir, opts = {}) {
       write(`stems/${t.id}.wav`, encodeWav(s.L, s.R, s.sr, s.loop));
     });
   }
+  // 받은 소리 묶음을 썼으면 출처를 적어 둡니다. CC BY는 게임 크레딧에 이 글을 넣어야 합니다.
+  const credits = usedPacks(score.song).map((p) => ({ ...p, licenseKo: PACK_LICENSES[p.license]?.ko || p.license, attribution: !PACK_LICENSES[p.license]?.free }));
+  if (credits.length) write("CREDITS.txt", creditsText(score.song.title, credits));
   const items = [...scoreItems, ...audio.items, ...extra];
   const report = {
+    ...(credits.length ? { credits } : {}),
     ok: summarize(items).ok, name, title: score.song.title, summary: summarize(items), items, measures: { ...audio.measures, renderMs: Math.round(renderMs), masterGainDb: +(20 * Math.log10(m.gain)).toFixed(2), limiterMinGainDb: +(20 * Math.log10(m.limiterMinGain)).toFixed(2) },
     wavSha256: loopMeta.wavSha256, banks: [...new Set(score.tracks.map((t) => t.bank))].map((b) => ({ name: b, ...BANK_FILES[b] })),
     generated: score.generated, files: [...files, "report.json"],

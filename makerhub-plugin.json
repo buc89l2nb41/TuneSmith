@@ -29,6 +29,7 @@
       "test": { "arguments": { "name": "garden_stroll" } },
       "cancelTest": { "arguments": { "name": "garden_stroll", "stems": true } }
     },
+    "sound_add": { "paid": false, "produces": ["json"] },
     "song_check": {
       "paid": false,
       "produces": ["json"],

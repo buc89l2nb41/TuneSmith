@@ -12,7 +12,21 @@ export const MODES = {
   lydian: [0, 2, 4, 6, 7, 9, 11],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
   harmonic_minor: [0, 2, 3, 5, 7, 8, 11],
+  // 북인도 음계(타트). 라가의 오르내림 규칙·중심음까지는 다루지 않고 쓰는 음만 정합니다. 으뜸음(사)은 조성 이름의 음.
+  bilawal: [0, 2, 4, 5, 7, 9, 11], // 장조와 같음
+  yaman: [0, 2, 4, 6, 7, 9, 11], // 칼리안 타트, 올린 마
+  khamaj: [0, 2, 4, 5, 7, 9, 10],
+  kafi: [0, 2, 3, 5, 7, 9, 10],
+  asavari: [0, 2, 3, 5, 7, 8, 10],
+  bhairavi: [0, 1, 3, 5, 7, 8, 10],
+  bhairav: [0, 1, 4, 5, 7, 8, 11], // 새벽 라가. 내린 레·다
+  todi: [0, 1, 3, 6, 7, 8, 11],
+  purvi: [0, 1, 4, 6, 7, 8, 11], // 해 질 녘
+  marwa: [0, 1, 4, 6, 7, 9, 11],
 };
+export const RAGA_MODES = ["bilawal", "yaman", "khamaj", "kafi", "asavari", "bhairavi", "bhairav", "todi", "purvi", "marwa"];
+// 긴 이름을 먼저 (harmonic_minor가 minor보다 먼저 맞게)
+const KEY_RE = new RegExp(`^\\s*([A-Ga-g][#b]?)\\s*(${Object.keys(MODES).sort((a, b) => b.length - a.length).join("|")})?\\s*$`, "i");
 
 /** "C#", "Eb", "F" → 0..11. 실패하면 null */
 export function pitchClass(name) {
@@ -42,7 +56,7 @@ export function midiToName(n, flats = false) {
 
 /** "D major", "A minor", "E dorian" → { tonic, mode, scale(pitch classes), flats } */
 export function parseKey(s) {
-  const m = /^\s*([A-Ga-g][#b]?)\s*(major|minor|dorian|phrygian|lydian|mixolydian|harmonic_minor)?\s*$/i.exec(s || "");
+  const m = KEY_RE.exec(s || "");
   if (!m) return null;
   const tonic = pitchClass(m[1]);
   const mode = (m[2] || "major").toLowerCase();

@@ -184,5 +184,47 @@ for (const k of ["victory", "defeat"]) {
   delete process.env.TUNESMITH_GAMES;
 }
 
+// 미끄러지는 음·라가 음계·장단 (사운드폰트 없이 되는 것)
+{
+  const m = parseMelody("A4:1>C5 B4:1>A4@90 r:1 C5+E5:1");
+  t("미끄러지기: A4:1>C5를 읽고 되돌려 씀", m.errors.length === 0 && m.notes[0].glide === 3 && m.notes[1].glide === -2 && m.notes[1].vel === 90
+    && formatMelody(m.notes, 4, 4, (p) => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][p % 12] + (Math.floor(p / 12) - 1)).startsWith("A4:1>C5 B4:1>A4@90"));
+  t("미끄러지기: 화음·한 옥타브 넘게는 오류", parseMelody("C5+E5:1>G5").errors.length === 1 && parseMelody("C4:1>D5").errors.length === 1);
+  const g = arrange({ title: "g", seed: 1, key: "A minor", bpm: 100, loop: false, humanize: 0, sections: { A: { bars: 1, chords: "Am" } }, tracks: [{ id: "a", instrument: "flute", role: "melody", notes: { A: [[0, 2, 69, 90, 2], [2, 2, 72, 90]] } }] });
+  const mid = scoreToMidi(g);
+  let bends = 0; for (let i = 0; i < mid.length - 2; i++) if (mid[i] === 0xe0 && mid[i + 2] <= 127 && mid[i + 1] <= 127) bends++;
+  t("미끄러지기: 음표 목록 5번째 값, MIDI에 피치 벤드", g.notes[0].glide?.to === 2 && !g.notes[1].glide && bends >= 10);
+  const k = parseKey("D bhairav");
+  t("라가 음계: D bhairav = D Eb F# G A Bb C#", k && k.scale.join() === [2, 3, 6, 7, 9, 10, 1].join() && parseKey("C harmonic_minor").mode === "harmonic_minor" && parseKey("E yaman").scale.includes(10));
+  const tab = arrange({ title: "t", seed: 1, key: "C bhairav", bpm: 70, loop: false, humanize: 0, sections: { A: { bars: 4, chords: "C5", energy: 0.6 } }, tracks: [{ id: "d", instrument: "drums", role: "drums", kit: "tabla", style: "teentaal" }] });
+  const sam = tab.notes.filter((n) => n.pitch === 62).map((n) => n.beat);
+  t("장단: 틴탈은 네 마디에 한 바퀴, 첫 박(삼)에 만지라, 칼리(10~13박)엔 바얀 없음", tab.errors.length === 0 && sam.length === 1 && sam[0] === 0
+    && !tab.notes.some((n) => n.pitch === 36 && n.beat > 8 && n.beat < 13) && tab.notes.some((n) => n.pitch === 36 && n.beat === 13));
+}
+
+// 받은 소리 묶음: 라이선스 규칙 (인터넷 없이, 목록 등록만)
+{
+  const I = await import("../src/core/instruments.js");
+  const pack = (id, code) => ({ id, title: id, source: "https://example.org", license: { code, credit: "someone" }, instruments: [{ name: `${id}_lead`, ko: "시험", kind: "melodic", program: 0, range: [48, 84], family: "other" }, { name: `${id}_kit`, ko: "시험 북", kind: "kit", program: 0, keys: { 36: "북" } }] });
+  const c1 = I.registerPack(pack("selftest_by", "CC-BY-4.0")), c2 = I.registerPack(pack("selftest_zero", "CC0-1.0"));
+  const clash = I.registerPack({ ...pack("selftest_x", "CC0-1.0"), instruments: [{ name: "piano", ko: "x", kind: "melodic", program: 0, range: [0, 127] }] });
+  const tr = (inst) => ({ id: "a", role: "melody", instrument: inst });
+  const errBy = I.resolveBank(tr("selftest_by_lead"), { cc0Only: true }).error, okZero = I.resolveBank(tr("selftest_zero_lead"), { cc0Only: true }).error;
+  const kitErr = I.resolveBank({ id: "d", role: "drums", kit: "selftest_by_kit" }, { cc0Only: true }).error;
+  t("받은 소리: cc0Only면 CC BY 소리는 오류, CC0은 됨, 기존 이름은 덮지 않음", c1.length === 0 && c2.length === 0 && clash.join() === "piano" && I.INSTRUMENTS.piano.program === 0 && !I.INSTRUMENTS.piano.pack
+    && /CC BY/.test(errBy || "") && !okZero && /CC BY/.test(kitErr || "") && !I.resolveBank(tr("selftest_by_lead"), {}).error);
+  const used = I.usedPacks({ tracks: [{ instrument: "selftest_by_lead", role: "melody" }, { instrument: "piano", role: "melody" }, { role: "drums", kit: "selftest_zero_kit" }] });
+  const { creditsText } = await import("../src/node/make.js");
+  const txt = creditsText("곡", used.map((p) => ({ ...p, licenseKo: I.PACK_LICENSES[p.license].ko, attribution: !I.PACK_LICENSES[p.license].free })));
+  I.unregisterPacks();
+  t("받은 소리: 곡에 쓴 묶음만 CREDITS.txt에, CC BY는 출처 표시 필요로", used.map((p) => p.id).sort().join() === "selftest_by,selftest_zero" && /출처 표시 필요/.test(txt) && !I.INSTRUMENTS.selftest_by_lead && !!I.INSTRUMENTS.sitar_india);
+  const P = await import("../src/node/packs.js");
+  let refused = 0;
+  for (const code of ["CC-BY-NC-4.0", "CC-BY-SA-4.0"]) try { await P.checkLicense(code, "https://example.org"); } catch (e) { if (e.code === "bad_input") refused++; }
+  const { noteName } = await import("../src/node/sfbuild.js");
+  t("받은 소리: 비상업·동일 조건 라이선스는 받지 않음, 파일 이름의 음 읽기", refused === 2 && noteName("ocarina_A#4_sustain0") === 70 && noteName("Erhu_Db5_ff") === 73 && noteName("cs3") === 49 && noteName("kick") === null);
+  (await import("../src/node/banks.js")).refreshPacks(); // 시험 뒤 실제 설치된 묶음을 다시 등록
+}
+
 console.log(`\n${fail ? "실패 있음" : "모두 통과"}: 통과 ${pass}, 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

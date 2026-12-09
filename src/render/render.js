@@ -3,6 +3,7 @@
 // 루프 곡은 곡을 두 번 이어서 연주하고 두 번째 바퀴만 잘라 냅니다.
 // 그러면 첫 바퀴 끝에서 이어진 잔향·꼬리가 두 번째 바퀴 앞에 들어가서, 반복할 때 이음매가 이어집니다.
 import { SpessaSynthProcessor } from "spessasynth_core";
+import { BEND_RANGE, glideSteps } from "../core/glide.js";
 
 export const SAMPLE_RATE = 44100;
 const BLOCK = 128;
@@ -20,7 +21,7 @@ function toEvents(notes, tracks, sr) {
     const k = `${tr.bank}/${tr.channel}/${n.pitch}`;
     const prev = last.get(k);
     if (prev && prev.off >= on) prev.off = Math.max(prev.on + 1, on - 1);
-    const e = { on, off, bank: tr.bank, ch: tr.channel, pitch: n.pitch, vel: n.vel };
+    const e = { on, off, bank: tr.bank, ch: tr.channel, pitch: n.pitch, vel: n.vel, glide: tr.drums ? null : n.glide };
     last.set(k, e);
     ev.push(e);
   }
@@ -28,12 +29,18 @@ function toEvents(notes, tracks, sr) {
   for (const e of ev) {
     flat.push({ s: e.on, type: 1, bank: e.bank, ch: e.ch, pitch: e.pitch, vel: e.vel });
     flat.push({ s: e.off, type: 0, bank: e.bank, ch: e.ch, pitch: e.pitch });
+    // 미끄러지는 음: 음 길이의 from~until 사이에 벤드를 조금씩, 끝나면 가운데로 (type 0.5 = 같은 샘플에서 끄기 뒤·켜기 앞)
+    if (e.glide) {
+      const len = e.off - e.on;
+      for (const st of glideSteps(e.glide)) flat.push({ s: e.on + Math.round(len * st.at), type: 0.5, bank: e.bank, ch: e.ch, bend: st.value });
+      flat.push({ s: e.off, type: 0.5, bank: e.bank, ch: e.ch, bend: 8192 });
+    }
   }
   flat.sort((a, b) => a.s - b.s || a.type - b.type);
   return flat;
 }
 
-function setupSynth(bank, tracks, bankName, sr, effects) {
+function setupSynth(bank, tracks, bankName, sr, effects, glideChannels = new Set()) {
   const synth = new SpessaSynthProcessor(sr, { effectsEnabled: effects, eventsEnabled: false });
   synth.soundBankManager.addSoundBank(bank, bankName);
   for (const t of tracks) {
@@ -44,6 +51,8 @@ function setupSynth(bank, tracks, bankName, sr, effects) {
     synth.controllerChange(t.channel, 10, Math.max(0, Math.min(127, Math.round(64 + t.pan * 63))));
     synth.controllerChange(t.channel, 91, Math.round(t.reverb * 127));
     synth.controllerChange(t.channel, 93, 0);
+    // 미끄러지는 음이 있는 트랙만 벤드 범위를 넓힙니다(다른 곡의 소리는 그대로)
+    if (glideChannels.has(t.channel)) for (const [cc, v] of [[101, 0], [100, 0], [6, BEND_RANGE], [38, 0], [101, 127], [100, 127]]) synth.controllerChange(t.channel, cc, v);
   }
   return synth;
 }
@@ -69,11 +78,12 @@ export function renderScore(score, banks, opts = {}) {
     ? Array.from({ length: passes }, (_, p) => score.notes.map((n) => ({ ...n, shift: p * N }))).flat()
     : score.notes;
   const events = toEvents(notes, tracks, sr);
+  const glideChannels = new Set(score.notes.filter((n) => n.glide && !tracks[n.track].drums).map((n) => tracks[n.track].channel));
   const usedBanks = [...new Set(tracks.filter((t) => !t.mute).map((t) => t.bank))];
   const synths = {};
   for (const b of usedBanks) {
     if (!banks[b]) throw new Error(`사운드폰트 "${b}"이 없습니다`);
-    synths[b] = setupSynth(banks[b], tracks, b, sr, opts.effects !== false);
+    synths[b] = setupSynth(banks[b], tracks, b, sr, opts.effects !== false, glideChannels);
   }
   const L = new Float32Array(total), R = new Float32Array(total);
   const tmpL = new Float32Array(BLOCK), tmpR = new Float32Array(BLOCK);
@@ -93,6 +103,7 @@ export function renderScore(score, banks, opts = {}) {
       const s = synths[e.bank];
       if (!s) continue;
       if (e.type === 1) s.noteOn(e.ch, e.pitch, e.vel);
+      else if (e.type === 0.5) s.pitchWheel(e.ch, e.bend);
       else s.noteOff(e.ch, e.pitch);
     }
     // 바퀴 경계에서도 블록을 끊어, 바퀴마다 블록 나눔이 같게 합니다(엔벨로프·LFO가 블록 처음에 계산되므로)

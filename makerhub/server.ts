@@ -14,7 +14,7 @@ import { ROLES } from "../src/core/schema.js";
 import { arrange } from "../src/core/arrange.js";
 import { checkScore, summarize } from "../src/check/check.js";
 import { sketchSong, variant, jingle, MOOD_NAMES } from "../src/core/sketch.js";
-import { BANK_FILES, bankAvailable } from "../src/node/banks.js";
+import { BANK_FILES, bankAvailable, refreshPacks } from "../src/node/banks.js";
 import { listSongs, resolveSong, saveSong, songPath } from "../src/node/songs.js";
 
 const server = new McpServer({ name: "tunesmith", version: "0.1.0" });
@@ -75,9 +75,10 @@ server.registerTool("instrument_list", {
   inputSchema: {},
 }, (args, extra) => runJob({ tool: "instrument_list", args, extra: extra as unknown as Extra, paid: false, schema: z.object({}) }, async (job) => {
   await job.progress(0, 1, "목록을 모으는 중입니다");
+  refreshPacks();
   const data = {
-    instruments: catalog().map((i: any) => ({ name: i.name, ko: i.ko, family: i.family, range: i.range, banks: i.banks, ...(i.variantOf ? { variantOf: i.variantOf } : {}), kits: i.kits })),
-    roles: ROLES, kits: kitList().map((k) => ({ name: k.name, ko: k.ko, banks: k.banks })), moods: MOOD_NAMES,
+    instruments: catalog().map((i: any) => ({ name: i.name, ko: i.ko, family: i.family, range: i.range, banks: i.banks, ...(i.variantOf ? { variantOf: i.variantOf } : {}), ...(i.pack ? { pack: i.pack.id, license: i.pack.license } : {}), kits: i.kits })),
+    roles: ROLES, kits: kitList().map((k) => ({ name: k.name, ko: k.ko, banks: k.banks, ...(k.keys ? { keys: k.keys } : {}) })), moods: MOOD_NAMES,
     banks: Object.fromEntries(Object.entries(BANK_FILES).map(([k, v]: [string, any]) => [k, { ...v, available: bankAvailable(k) }])),
     notation: "멜로디: \"F#5:1 A5:.5 B5:.5 | D6:2 r:2\" (음:박 길이, r=쉼표, |=마디 줄, @세기, D5+F#5=동시). 화성: \"D | Bm | G A | D\" (마디는 |, 한 마디에 여럿이면 빈칸)",
   };
@@ -104,7 +105,7 @@ server.registerTool("song_list", {
 
 // ---------------------------------------------------------------- 곡 설계 쓰기
 const sketchShape = {
-  mood: z.string().min(1).max(200).describe("분위기 말 (예: '밝은 정원 산책', 'battle', '슬픈 이별') 또는 분위기 키 (bright, cozy, sad, mysterious, heroic, battle, playful, menu, lofi, boombap, trap, rock, funk)"),
+  mood: z.string().min(1).max(200).describe("분위기 말 (예: '밝은 정원 산책', 'battle', '슬픈 이별') 또는 분위기 키 (bright, cozy, sad, mysterious, heroic, battle, playful, menu, lofi, boombap, trap, rock, funk, temple, bazaar). temple·bazaar는 인도풍(TuneSmith India 사운드폰트 필요)"),
   seed: z.number().int().min(0).max(4294967295).optional().describe("시드 (같은 시드 = 같은 초안). 없으면 1"),
   title: z.string().max(80).optional(),
   bars: z.number().int().min(2).max(32).optional().describe("섹션당 마디 수 (없으면 8)"),
@@ -141,6 +142,7 @@ server.registerTool("song_save", {
     guardSave(args.name);
     let p = "";
     try { p = saveSong(args.name, args.song, { game: ASK_GAME }); } catch (e) { fail(e); }
+    refreshPacks();
     const score = arrange(args.song);
     const items = checkScore(score);
     out = { saved: p, summary: summarize(items), problems: items.filter((i: any) => i.level !== "pass"), generatedMelody: score.generated, seconds: score.seconds ? +score.seconds.toFixed(2) : null };
@@ -161,6 +163,7 @@ server.registerTool("song_get", {
   const r = await runJob({ tool: "song_get", args, extra: extra as unknown as Extra, paid: false, schema: z.object(getShape) }, async (job) => {
     await job.progress(0, 1, "읽는 중입니다");
     const { song, source } = songInput({ name: args.name });
+    refreshPacks();
     const score = arrange(song);
     out = { source, song, generatedMelody: score.generated, errors: score.errors };
     writeFileSync(path.join(job.dir, "song.json"), JSON.stringify(out, null, 2));
@@ -228,6 +231,56 @@ server.registerTool("song_check", {
     return { files: ["check.json"] };
   });
   if (rep) return withText(r, { ok: rep.ok, summary: rep.summary, problems: rep.items.filter((i: any) => i.level !== "pass"), measures: rep.measures });
+  return r;
+});
+
+// ---------------------------------------------------------------- 없는 악기 소리 받기
+const sampleShape = z.object({
+  file: z.string().describe("받은 파일(또는 zip 안) 경로나 파일 이름"),
+  note: z.union([z.string(), z.number()]).optional().describe("선율 악기: 이 샘플의 음 (\"C4\" 또는 MIDI 번호). 없으면 파일 이름에서 읽고, 실제 음높이는 재서 씁니다"),
+  key: z.number().int().min(0).max(127).optional().describe("드럼 세트(kit): 이 소리를 둘 건반 (없으면 36부터 차례로)"),
+  label: z.string().optional().describe("드럼 세트(kit): 건반 이름 (예: \"큰북\")"),
+});
+const packShape = {
+  id: z.string().describe("묶음 이름 (영문 소문자·숫자·_, 예: erhu_vcsl)"),
+  title: z.string().describe("묶음 이름 (사람이 읽는 이름, 예: \"얼후 (Freesound 사용자 ○○)\")"),
+  source: z.string().describe("소리를 찾은 페이지 주소"),
+  license: z.object({
+    code: z.enum(["CC0-1.0", "PD", "CC-BY-4.0", "CC-BY-3.0"]).describe("라이선스. 비상업(NC)·변경 금지(ND)·동일 조건(SA)은 받지 않습니다"),
+    url: z.string().describe("라이선스가 적힌 글의 주소 (저장소 LICENSE 파일, 소리 페이지 등). 도구가 직접 읽어 확인합니다"),
+    credit: z.string().describe("만든 사람·출처 문구 (CC BY면 게임 크레딧에 들어갈 글)"),
+  }),
+  files: z.array(z.object({ url: z.string().describe("소리 파일(wav·flac·mp3·ogg·aiff) 또는 zip의 https 주소") })).describe("받을 파일 (300개, 합쳐 600MB까지)"),
+  instruments: z.array(z.object({
+    name: z.string().describe("곡 설계에 쓸 악기(또는 드럼 세트) 이름 (영문 소문자, 이미 있는 이름과 겹치면 안 됨)"),
+    ko: z.string().describe("한국어 이름"),
+    kind: z.enum(["melodic", "kit"]).describe("melodic: 음마다 샘플이 있는 선율 악기, kit: 건반 하나에 소리 하나인 타악기"),
+    family: z.string().optional().describe("선율 악기 갈래: keys, mallet, organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth, ethnic, perc, sfx, other"),
+    sustain: z.boolean().optional().describe("길게 끄는 소리(관악·현악 지속음)면 true: 반복 구간을 만들어 길게 끌 수 있게 함"),
+    samples: z.array(sampleShape).optional().describe("쓸 샘플 목록"),
+    match: z.string().optional().describe("samples 대신: 받은 파일 경로에 맞는 정규식 (예: \"Sustain/.*\\.wav$\")"),
+    range: z.array(z.number().int()).length(2).optional().describe("선율 악기 음역 [낮은, 높은] MIDI (없으면 샘플 음높이에서)"),
+  })).describe("이 묶음으로 만들 악기 (8개까지)"),
+};
+server.registerTool("sound_add", {
+  title: "없는 악기 소리 받아 넣기",
+  description: "instrument_list에 없는 악기 소리를 인터넷의 녹음 샘플로 받아 사운드폰트로 묶고 악기 목록에 넣습니다. 라이선스는 CC0·퍼블릭 도메인·CC BY만 됩니다: license.url의 글을 직접 읽어 그 라이선스가 적혀 있는지 확인하고, 아니면 받지 않습니다. 선율 악기는 샘플마다 음높이를 재서 건반에 놓습니다(음마다 따로 녹음한 샘플이 좋습니다. 곡 한 개 녹음은 안 됩니다). 실패하면 받은 파일 목록을 돌려주니 파일 이름을 고쳐 다시 부르면 됩니다(받은 파일은 다시 받지 않음). 무료.",
+  inputSchema: packShape,
+}, async (args, extra) => {
+  let rep: any;
+  const r = await runJob({ tool: "sound_add", args, extra: extra as unknown as Extra, paid: false, schema: z.object(packShape) }, async (job) => {
+    await job.progress(0, 100, "소리를 찾아 받을 준비를 합니다");
+    rep = await inWorker(job, { kind: "pack", spec: args });
+    writeFileSync(path.join(job.dir, "pack.json"), JSON.stringify(rep, null, 2));
+    return { files: ["pack.json"] };
+  });
+  if (rep) {
+    refreshPacks();
+    const odd = rep.report.filter((x: any) => x.nameOff).map((x: any) => `${x.file}: 이름보다 ${x.nameOff > 0 ? "+" : ""}${x.nameOff}반음 (잰 값을 씀)`);
+    return withText(r, { added: rep.instruments.map((i: any) => ({ name: i.name, ko: i.ko, kind: i.kind, range: i.range, keys: i.keys, samples: i.samples })), license: rep.license, sizeMB: rep.sizeMB,
+      note: `악기 이름을 곡 설계에 그대로 쓰면 됩니다(드럼 세트는 kit). ${rep.license.code.startsWith("CC-BY") ? "CC BY라 내보내기에 CREDITS.txt가 생기고, 게임 크레딧에 출처를 적어야 합니다. " : ""}사람에게 어떤 소리를 어디서 받았는지(라이선스·만든 사람) 꼭 말합니다.`,
+      ...(odd.length ? { pitchNotes: odd } : {}) });
+  }
   return r;
 });
 

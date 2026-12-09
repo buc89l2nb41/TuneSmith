@@ -184,8 +184,35 @@ for (const [program, ms, gu] of KIT_PRESETS) {
   }
 }
 
-// GM 드럼 음 번호
+// TuneSmith India (원본 모두 CC0, tools/build-india.mjs가 만듦): 인도 연주자가 녹음한 시타르·셰나이, 하모늄, 타블라·돌락.
+// 라이선스가 CC0이라 안전 모드에서도 씁니다. 사운드폰트가 없으면 연주할 때 "받기" 안내가 나옵니다.
+const IN = ["india"];
+const INDIA_PACK = { id: "india", title: "인도 악기", license: "CC0-1.0", credit: "Narayan Bhagawan Raikar (시타르·셰나이), dio_333 via Sonic Pi (타블라), cabled_mess (하모늄), Versilian Community Sample Library (만지라·프레임 드럼)", source: "tools/packs/india.sources.json" };
+Object.assign(INSTRUMENTS, {
+  sitar_india: { program: 104, range: [36, 84], ko: "시타르 (인도 연주자 녹음)", family: "guitar", variantOf: "sitar", banks: IN, pack: INDIA_PACK },
+  shehnai: { program: 111, range: [48, 86], ko: "셰나이 (인도 연주자 녹음)", family: "reed", variantOf: "shanai", banks: IN, pack: INDIA_PACK },
+  harmonium: { program: 20, range: [36, 77], ko: "하모늄", family: "keys", variantOf: "reed_organ", banks: IN, pack: INDIA_PACK },
+});
+// 타블라 세트 건반 (build-india.mjs의 TABLA_KEYS와 같음). 다(dha) = 게 + 나, 딘(dhin) = 게 + 툰처럼 두 건반을 같이 칩니다.
+export const TABLA_KEYS = {
+  ghe1: 36, ghe2: 37, ghe3: 38, ghe4: 39, ghe5: 40, ghe6: 41, ghe7: 42, ghe8: 43,
+  ke1: 44, ke2: 45, ke3: 46, dhec: 47,
+  na: 48, na_o: 49, na_s: 50, tun1: 51, tun2: 52, tun3: 53,
+  te1: 54, te2: 55, te_m: 56, te_ne: 57, re: 58, tas1: 59, tas2: 60, tas3: 61,
+  manjira: 62,
+};
+export const DHOLAK_KEYS = { dholak_big: 36, dholak_big_muted: 37, dholak_big_hand: 38, dholak_small: 40, dholak_small_muted: 41, dholak_small_hand: 42, manjira: 62 };
+const keysKo = (m, ko) => Object.fromEntries(Object.entries(m).map(([k, v]) => [v, ko[k] || k]));
+KITS.tabla = { program: 0, ko: "타블라 (인도 녹음)", banks: IN, nonGM: true, pack: INDIA_PACK, keys: keysKo(TABLA_KEYS, {
+  ghe1: "게 (바얀)", ghe2: "게 2", ghe3: "게 3", ghe4: "게 4", ghe5: "게 5", ghe6: "게 6", ghe7: "게 7", ghe8: "게 8", ke1: "케 (막음)", ke2: "케 2", ke3: "케 3", dhec: "데크",
+  na: "나 (다얀)", na_o: "나 열림", na_s: "나 짧게", tun1: "툰", tun2: "툰 2", tun3: "툰 3", te1: "테", te2: "테 2", te_m: "테 (막음)", te_ne: "테네", re: "레", tas1: "타스", tas2: "타스 2", tas3: "타스 3", manjira: "만지라" }) };
+KITS.dholak = { program: 1, ko: "돌락풍 손북 (프레임 드럼)", banks: IN, nonGM: true, pack: INDIA_PACK, keys: keysKo(DHOLAK_KEYS, {
+  dholak_big: "큰 북", dholak_big_muted: "큰 북 막음", dholak_big_hand: "큰 북 손", dholak_small: "작은 북", dholak_small_muted: "작은 북 막음", dholak_small_hand: "작은 북 손", manjira: "만지라" }) };
+
+// GM 드럼 음 번호 (타블라·돌락 이름도 함께: 패턴에서 이름으로 씀)
 export const DRUM = {
+  ...Object.fromEntries(Object.entries(TABLA_KEYS).map(([k, v]) => [k.replace(/^(ghe|ke|tun|tas)1$/, "$1").replace(/^te1$/, "te"), v])),
+  ...DHOLAK_KEYS,
   kick: 36, kick2: 35, rim: 37, snare: 38, clap: 39, snare2: 40,
   floor_tom: 41, hihat: 42, low_tom: 45, pedal_hat: 44, open_hat: 46, mid_tom: 47, high_tom: 50,
   crash: 49, ride: 51, ride_bell: 53, tambourine: 54, splash: 55, cowbell: 56, crash2: 57,
@@ -197,7 +224,46 @@ export function instrument(name) {
   return INSTRUMENTS[name] || null;
 }
 
-const BANK_KO = { musescore: "MuseScore", generaluser: "GeneralUser GS" };
+const BANK_KO = { musescore: "MuseScore", generaluser: "GeneralUser GS", india: "TuneSmith India" };
+
+// ---------------------------------------------------------------- 받은 소리 묶음 (banks/packs/<id>/pack.json, src/node/banks.js가 읽어 등록)
+// 라이선스: 받을 수 있는 것은 CC0·퍼블릭 도메인·CC BY(출처 표시)만. 곡의 cc0Only가 켜져 있으면 CC BY 소리는 곡 설계 오류입니다.
+export const PACK_LICENSES = {
+  "CC0-1.0": { ko: "CC0 (조건 없음)", free: true, url: "https://creativecommons.org/publicdomain/zero/1.0/" },
+  PD: { ko: "퍼블릭 도메인 (조건 없음)", free: true, url: "" },
+  "CC-BY-4.0": { ko: "CC BY 4.0 (출처 표시 필요)", free: false, url: "https://creativecommons.org/licenses/by/4.0/" },
+  "CC-BY-3.0": { ko: "CC BY 3.0 (출처 표시 필요)", free: false, url: "https://creativecommons.org/licenses/by/3.0/" },
+};
+export const packBank = (id) => `pack_${id}`;
+/** 묶음의 악기·드럼 세트를 목록에 넣습니다. 이름이 이미 있으면 넣지 않고 그 이름을 돌려줍니다. */
+export function registerPack(pack) {
+  const bank = packBank(pack.id), info = { id: pack.id, title: pack.title, license: pack.license.code, credit: pack.license.credit, source: pack.source };
+  const clashes = [];
+  for (const it of pack.instruments || []) {
+    if (it.kind === "kit") {
+      if (KITS[it.name] && KITS[it.name].pack?.id !== pack.id) { clashes.push(it.name); continue; }
+      KITS[it.name] = { program: it.program, ko: it.ko, banks: [bank], nonGM: true, keys: it.keys || {}, pack: info };
+    } else {
+      if (INSTRUMENTS[it.name] && INSTRUMENTS[it.name].pack?.id !== pack.id) { clashes.push(it.name); continue; }
+      INSTRUMENTS[it.name] = { program: it.program, range: it.range, ko: it.ko, family: it.family || "other", banks: [bank], pack: info };
+    }
+  }
+  return clashes;
+}
+/** 받은 묶음(india 말고)을 모두 목록에서 뺍니다 (다시 읽기 전) */
+export function unregisterPacks() {
+  for (const m of [INSTRUMENTS, KITS]) for (const [k, v] of Object.entries(m)) if (v.pack && v.pack.id !== "india") delete m[k];
+}
+/** 곡에서 쓰는 소리 묶음과 출처 (내보내기의 CREDITS.txt, 보고서용) */
+export function usedPacks(song) {
+  const out = new Map();
+  for (const t of song.tracks || []) {
+    if (t.mute) continue;
+    const item = t.role === "drums" ? KITS[t.kit] : INSTRUMENTS[t.instrument];
+    if (item?.pack) out.set(item.pack.id, item.pack);
+  }
+  return [...out.values()];
+}
 /**
  * 트랙이 쓸 사운드폰트. 곡의 banks로 정하고(safe = MuseScore, all = GeneralUser GS),
  * 악기(또는 드럼 세트)가 그쪽에 없으면 있는 쪽으로 바꿉니다.
@@ -206,6 +272,10 @@ const BANK_KO = { musescore: "MuseScore", generaluser: "GeneralUser GS" };
 export function resolveBank(track, song) {
   const pref = song.banks === "all" ? "generaluser" : "musescore";
   const item = track.role === "drums" ? KITS[track.kit] : INSTRUMENTS[track.instrument];
+  if (song.cc0Only && item?.pack && !PACK_LICENSES[item.pack.license]?.free) {
+    const label = track.role === "drums" ? `드럼 세트 "${track.kit}"` : `악기 "${track.instrument}"`;
+    return { bank: item.banks[0], error: `${track.id}: ${label}은 ${PACK_LICENSES[item.pack.license]?.ko || item.pack.license} 소리입니다. 곡이 "받은 소리는 CC0·퍼블릭 도메인만"(cc0Only)이라 쓸 수 없습니다` };
+  }
   const banks = item?.banks || BOTH;
   if (banks.includes(pref)) return { bank: pref };
   const label = track.role === "drums" ? `드럼 세트 "${track.kit}"` : `악기 "${track.instrument}"`;
@@ -221,5 +291,5 @@ export function catalog() {
 
 /** 드럼 세트 목록 (화면·MCP용) */
 export function kitList() {
-  return Object.entries(KITS).map(([name, v]) => ({ name, ko: v.ko, program: v.program, banks: v.banks, ...(v.nonGM ? { nonGM: true } : {}) }));
+  return Object.entries(KITS).map(([name, v]) => ({ name, ko: v.ko, program: v.program, banks: v.banks, ...(v.nonGM ? { nonGM: true } : {}), ...(v.keys ? { keys: v.keys } : {}), ...(v.pack ? { pack: v.pack } : {}) }));
 }

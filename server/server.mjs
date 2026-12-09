@@ -2,10 +2,11 @@
 // 실행: npm start  →  http://localhost:5191
 import http from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync, watch, statSync } from "node:fs";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import path from "node:path";
-import { ROOT, BANK_FILES, bankAvailable } from "../src/node/banks.js";
+import { ROOT, BANK_FILES, bankAvailable, refreshPacks, PACKS_DIR } from "../src/node/banks.js";
+import { packList, removePack } from "../src/node/packs.js";
 import { listSongs, resolveSong, saveSong, moveSong, SONGS_DIR, NAME_RE, listGames, connectGame, disconnectGame, guessGame, gameSongsDir, gameMusicDir, exportPlace, clearLastExport } from "../src/node/songs.js";
 import { catalog, kitList } from "../src/core/instruments.js";
 import { ROLES } from "../src/core/schema.js";
@@ -47,6 +48,26 @@ function watchGames() {
   for (const [dir, w] of gameWatchers) if (!want.has(dir)) { w.close(); gameWatchers.delete(dir); }
 }
 watchGames();
+// 받은 소리 묶음이 바뀌면(부탁하기가 sound_add로 넣었을 때 등) 화면이 악기 목록을 다시 읽게 알림
+mkdirSync(PACKS_DIR, { recursive: true });
+let packTimer = null;
+const tellPacks = () => { clearTimeout(packTimer); packTimer = setTimeout(() => { refreshPacks(); for (const c of clients) c.write(`data: ${JSON.stringify({ type: "packs", getting })}
+
+`); }, 300); };
+watch(PACKS_DIR, { recursive: true }, (ev, file) => { if (file && /pack.json$/.test(file)) tellPacks(); });
+// 미리 정한 묶음(인도 악기) 받기: tools/get-banks.mjs를 따로 돌림
+let getting = null; // { id, log, error }
+function getPack(id) {
+  if (id !== "india") throw Object.assign(new Error("미리 정한 묶음은 india만 있습니다"), { code: "bad_input" });
+  if (getting && !getting.done) throw Object.assign(new Error("이미 받는 중입니다"), { code: "bad_input" });
+  getting = { id, log: "", done: false, error: null };
+  const g = getting;
+  const child = spawn(process.execPath, [path.join(ROOT, "tools/get-banks.mjs"), "--only", id], { cwd: ROOT, windowsHide: true });
+  const add = (d) => { g.log = (g.log + d).slice(-600); };
+  child.stdout.setEncoding("utf8").on("data", add); child.stderr.setEncoding("utf8").on("data", add);
+  child.on("close", (code) => { g.done = true; g.error = code ? `받지 못했습니다: ${g.log.trim().split("\n").pop()}` : null; tellPacks(); });
+  return g;
+}
 const tellGames = () => { watchGames(); for (const c of clients) c.write(`data: ${JSON.stringify({ type: "games" })}\n\n`); };
 
 // Windows 폴더 고르기 창 (이 PC에서만). 시험할 때는 TUNESMITH_PICK에 고를 폴더를 넣습니다.
@@ -100,10 +121,18 @@ const server = http.createServer(async (req, res) => {
       req.on("close", () => clients.delete(res));
       return;
     }
-    if (p === "/api/meta") return send(res, 200, {
+    if (p === "/api/meta") { refreshPacks(); return send(res, 200, {
       instruments: catalog(), roles: ROLES, kits: kitList(), moods: MOOD_NAMES,
       banks: Object.fromEntries(Object.entries(BANK_FILES).map(([k, v]) => [k, { ...v, available: bankAvailable(k) }])),
-    });
+    }); }
+    if (p === "/api/packs" && req.method === "GET") return send(res, 200, { packs: packList(), getting });
+    if (p.startsWith("/api/packs/") && req.method === "POST") {
+      if (fromElsewhere(req)) return send(res, 403, { error: "이 PC의 에디터에서만 할 수 있습니다" });
+      const j = await body(req);
+      if (p === "/api/packs/remove") { removePack(String(j.id || "")); tellPacks(); return send(res, 200, { packs: packList() }); }
+      if (p === "/api/packs/get") { getPack(String(j.id || "")); tellPacks(); return send(res, 200, { getting }); }
+      return send(res, 404, { error: "없음" });
+    }
     if (p.startsWith("/api/ask") && req.method === "POST") {
       if (fromElsewhere(req)) return send(res, 403, { error: "이 PC의 에디터에서만 부탁할 수 있습니다" });
       const j = await body(req);

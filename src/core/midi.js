@@ -1,4 +1,5 @@
 // score → 표준 MIDI 파일(형식 1, 4분음표 = 480틱). 흔들림을 넣은 실제 연주 시각을 씁니다.
+import { BEND_RANGE, glideSteps } from "./glide.js";
 
 const PPQ = 480;
 
@@ -55,11 +56,15 @@ export function scoreToMidi(score) {
       { tick: 0, order: 1, data: [0xb0 | c, 10, Math.max(0, Math.min(127, Math.round(64 + t.pan * 63)))] },
       { tick: 0, order: 1, data: [0xb0 | c, 91, Math.round(t.reverb * 127)] },
     ];
+    const glides = !t.drums && score.notes.some((n) => n.track === ti && n.glide);
+    if (glides) for (const [cc, v] of [[101, 0], [100, 0], [6, BEND_RANGE], [38, 0], [101, 127], [100, 127]]) ev.push({ tick: 0, order: 1, data: [0xb0 | c, cc, v] });
+    const bend = (tk, v) => ev.push({ tick: tk, order: 2.5, data: [0xe0 | c, v & 127, (v >> 7) & 127] });
     for (const n of score.notes) {
       if (n.track !== ti) continue;
       const on = tick(n.t), off = Math.max(on + 1, tick(n.t + n.dur));
       ev.push({ tick: on, order: 3, data: [0x90 | c, n.pitch, n.vel] });
       ev.push({ tick: off, order: 2, data: [0x80 | c, n.pitch, 0] });
+      if (glides && n.glide) { for (const st of glideSteps(n.glide, 12)) bend(on + Math.round((off - on) * st.at), st.value); bend(off, 8192); }
     }
     tracks.push(trackBytes(ev));
   });

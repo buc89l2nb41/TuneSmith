@@ -13,7 +13,10 @@ const DRUM_KO = {
   78: "쿠이카 뮤트", 79: "쿠이카 열림", 80: "트라이앵글 뮤트", 81: "트라이앵글",
 };
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const MODES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], phrygian: [0, 1, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11] };
+const MODES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11], phrygian: [0, 1, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11],
+  // 북인도 타트 (src/core/theory.js와 같음)
+  bilawal: [0, 2, 4, 5, 7, 9, 11], yaman: [0, 2, 4, 6, 7, 9, 11], khamaj: [0, 2, 4, 5, 7, 9, 10], kafi: [0, 2, 3, 5, 7, 9, 10], asavari: [0, 2, 3, 5, 7, 8, 10],
+  bhairavi: [0, 1, 3, 5, 7, 8, 10], bhairav: [0, 1, 4, 5, 7, 8, 11], todi: [0, 1, 3, 6, 7, 8, 11], purvi: [0, 1, 4, 6, 7, 8, 11], marwa: [0, 1, 4, 6, 7, 9, 11] };
 const TH = 52; // 트랙 높이(px)
 const nameOf = (p) => NAMES[p % 12] + (Math.floor(p / 12) - 1);
 function noteToMidi(s) {
@@ -161,7 +164,7 @@ function switchAB(w) {
 // ---------------------------------------------------------------- 서버
 const api = async (url, opts) => { const r = await fetch(url, opts); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
 const post = (url, data) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-const FAM_KO = { keys: "건반", mallet: "타악 건반", guitar: "기타", bass: "베이스", strings: "현악", voice: "목소리", brass: "금관", reed: "리드", pipe: "관악", synth: "신스", perc: "타악기", sfx: "효과음", drums: "드럼" };
+const FAM_KO = { organ: "오르간", ensemble: "합주", ethnic: "민속 악기", other: "기타 소리", keys: "건반", mallet: "타악 건반", guitar: "기타", bass: "베이스", strings: "현악", voice: "목소리", brass: "금관", reed: "리드", pipe: "관악", synth: "신스", perc: "타악기", sfx: "효과음", drums: "드럼" };
 function famOf(t) { if (t.role === "drums" || t.instrument === "drums") return "drums"; return META.instruments.find((x) => x.name === t.instrument)?.family || "keys"; }
 const icon = (id, cls = "i") => `<svg class="${cls}"><use href="#${id}"/></svg>`;
 const famIcon = (t) => icon("f-" + famOf(t));
@@ -313,15 +316,16 @@ function fillForm() {
   const f = (id, v) => { const el = $("f_" + id); if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? ""; };
   f("title", song.title); f("mood", song.mood); f("key", song.key); f("bpm", song.bpm); f("meter", song.meter ?? 4);
   f("seed", song.seed ?? 1); f("swing", song.swing ?? 0); f("humanize", song.humanize ?? 0.5); f("loudness", song.loudness ?? -16);
-  f("reverb", song.reverb ?? 0.35); f("banks", song.banks || "safe"); f("loop", song.loop !== false);
+  f("reverb", song.reverb ?? 0.35); f("banks", song.banks || "safe"); f("loop", song.loop !== false); f("cc0Only", song.cc0Only === true);
   $("f_form").value = (song.form || Object.keys(song.sections)).join(" ");
 }
 const NUM = new Set(["bpm", "meter", "seed", "swing", "humanize", "loudness", "reverb"]);
-for (const id of ["title", "mood", "key", "bpm", "meter", "seed", "swing", "humanize", "loudness", "reverb", "banks", "loop"]) {
+for (const id of ["title", "mood", "key", "bpm", "meter", "seed", "swing", "humanize", "loudness", "reverb", "banks", "loop", "cc0Only"]) {
   $("f_" + id).addEventListener("change", (e) => {
     const el = e.target;
     song[id] = el.type === "checkbox" ? el.checked : NUM.has(id) ? Number(el.value) : el.value;
-    if (id === "banks") drawInspector();
+    if (id === "cc0Only" && !song.cc0Only) delete song.cc0Only;
+    if (id === "banks" || id === "cc0Only") drawInspector();
     changed(); drawAll();
   });
 }
@@ -370,8 +374,14 @@ $("addTrack").onclick = () => {
 
 // ---------------------------------------------------------------- 인스펙터 (고른 트랙)
 // 한쪽 사운드폰트에만 있는 소리: 안전 모드(MuseScore만)에서는 GeneralUser 전용을 고를 수 없게
-const BANK_TAG = { musescore: "MuseScore 전용", generaluser: "GeneralUser 전용" };
+const BANK_TAG = { musescore: "MuseScore 전용", generaluser: "GeneralUser 전용", india: "TuneSmith India" };
+const FREE_LICENSE = new Set(["CC0-1.0", "PD"]);
 function bankNote(x) {
+  // 받은 소리: 라이선스를 붙이고, 곡이 CC0만 쓰기로 했으면 CC BY 소리를 막음
+  if (x.pack && x.pack.id !== "india") {
+    const free = FREE_LICENSE.has(x.pack.license);
+    return { tag: ` · 받은 소리 ${free ? "CC0" : "CC BY(출처 표시)"}`, off: !free && song.cc0Only === true };
+  }
   if (!x.banks || x.banks.length > 1) return { tag: "", off: false };
   return { tag: ` · ${BANK_TAG[x.banks[0]]}`, off: x.banks[0] === "generaluser" && song.banks !== "all" };
 }
@@ -782,6 +792,7 @@ function keyGeom() {
   const c = $("keyCanvas");
   const t = song.tracks[V.sel];
   const drums = t?.role === "drums";
+  const kitKeys = drums ? META.kits.find((k) => k.name === (t.kit || "standard"))?.keys : null; // 타블라처럼 따로 정한 자리
   const TL = keyTimeline();
   const { meter, beats } = TL;
   const rows = drums ? Array.from({ length: 47 }, (_, i) => 81 - i) : Array.from({ length: 128 }, (_, i) => 127 - i);
@@ -804,7 +815,7 @@ function keyGeom() {
   }
   K.scroll = clamp(K.scroll, 0, maxScroll);
   const x0 = K.x0;
-  return { c, t, drums, meter, beats, rows, KW, RH, VH, w, h, rowH, gy0, gy1, ppb, fitPpb, vis, x0, TL,
+  return { c, t, drums, kitKeys, meter, beats, rows, KW, RH, VH, w, h, rowH, gy0, gy1, ppb, fitPpb, vis, x0, TL,
     xb: (b) => KW + (b - x0) * ppb, bx: (x) => (x - KW) / ppb + x0,
     yOf: (p) => gy0 + rows.indexOf(p) * rowH - K.scroll, pAt: (y) => rows[Math.floor((y - gy0 + K.scroll) / rowH)],
     occAt: (b) => TL.occ.find((q) => b >= q.start - 1e-6 && b < q.start + q.beats - 1e-6) };
@@ -835,7 +846,7 @@ function drawKey() {
   }
   const { g } = fitCanvas(c);
   const G = keyGeom();
-  const { w, h, KW, RH, VH, rowH, gy0, gy1, rows, drums, beats, meter, xb, TL, x0, vis } = G;
+  const { w, h, KW, RH, VH, rowH, gy0, gy1, rows, drums, kitKeys, beats, meter, xb, TL, x0, vis } = G;
   const bEnd = Math.min(beats, x0 + vis + 1);
   const scale = scaleSet(song.key);
   g.fillStyle = "#0f1218"; g.fillRect(0, 0, w, h);
@@ -910,7 +921,7 @@ function drawKey() {
     if (drums) {
       g.fillStyle = i % 2 ? "#1d2330" : "#222938"; g.fillRect(0, y, KW, rowH);
       g.fillStyle = K.notes.some((n) => n.p === p) ? "#fff" : "#9aa3b5"; g.font = "10px Pretendard, Segoe UI, Malgun Gothic";
-      g.fillText(`${DRUM_KO[p] || ""} ${p}`, 4, y + rowH - 3);
+      g.fillText(`${(kitKeys?.[p] ?? DRUM_KO[p]) || ""} ${p}`, 4, y + rowH - 3);
     } else {
       const black = [1, 3, 6, 8, 10].includes(p % 12);
       g.fillStyle = black ? "#171a22" : "#dfe3ea"; g.fillRect(0, y, KW, rowH);
@@ -1659,12 +1670,47 @@ $("g_ok").onclick = async () => {
   } catch (e) { $("g_hint").textContent = e.message; }
 };
 
+// ---------------------------------------------------------------- 악기 소리 묶음
+async function drawPacks() {
+  const { packs, getting } = await api("/api/packs");
+  const inst = (p) => (p.instruments || []).map((i) => `${esc(i.ko)} (${i.name}${i.kind === "kit" ? ", 드럼 세트" : ""})`).join(", ");
+  $("p_list").innerHTML = packs.map((p) => {
+    const free = FREE_LICENSE.has(p.license?.code);
+    const busy = getting && !getting.done && getting.id === p.id;
+    const btn = p.builtin ? (p.installed ? "" : `<button type="button" data-get="${p.id}" ${busy ? "disabled" : ""}>${busy ? "받는 중…" : `받기 (약 30MB)`}</button>`)
+      : `<button type="button" data-del="${p.id}">지우기</button>`;
+    if (p.broken) return `<div class="g missing"><b>${esc(p.id)}</b><span class="p">읽지 못했습니다: ${esc(p.broken)}</span><button type="button" data-del="${p.id}">지우기</button></div>`;
+    return `<div class="g${p.installed ? "" : " missing"}"><b>${esc(p.title)}<span class="lic${free ? "" : " by"}">${esc(p.license?.ko || p.license?.code || "")}</span>${p.installed ? "" : " · 아직 안 받음"}</b>
+      <span class="p">${inst(p)}</span>
+      <span class="p">만든 사람: ${esc(p.license?.credit || "")}${p.sizeMB ? ` · ${p.sizeMB}MB` : ""}${p.addedOn ? ` · 받은 날 ${p.addedOn}` : ""}</span>
+      <span class="p">출처: ${/^https?:/.test(p.source || "") ? `<a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(p.source)}</a>` : esc(p.source || "")}${p.license?.url ? ` · <a href="${esc(p.license.url)}" target="_blank" rel="noopener">라이선스 글</a>` : ""}</span>
+      ${btn}</div>`;
+  }).join("");
+  $("p_hint").textContent = getting?.error || (getting && !getting.done ? "인도 악기를 받아 사운드폰트로 묶는 중입니다 (1~2분)" : "");
+  $("p_list").querySelectorAll("button[data-del]").forEach((b) => (b.onclick = async () => {
+    const p = packs.find((x) => x.id === b.dataset.del);
+    const users = (p.instruments || []).map((i) => i.name);
+    const inSong = song.tracks.some((t) => users.includes(t.instrument) || users.includes(t.kit));
+    if (!confirm(`「${p.title || p.id}」을(를) 지울까요? 받은 파일과 사운드폰트를 이 PC에서 지웁니다(되돌릴 수 없음).${inSong ? "\n지금 곡이 이 소리를 쓰고 있어서, 지우면 그 트랙은 악기를 찾지 못합니다." : ""}`)) return;
+    try { await post("/api/packs/remove", { id: p.id }); await reloadMeta(); drawPacks(); toast("지웠습니다", "ok"); } catch (e) { toast(e.message, "err", 5000); }
+  }));
+  $("p_list").querySelectorAll("button[data-get]").forEach((b) => (b.onclick = async () => {
+    try { await post("/api/packs/get", { id: b.dataset.get }); drawPacks(); } catch (e) { toast(e.message, "err", 5000); }
+  }));
+}
+async function reloadMeta() {
+  META = await api("/api/meta");
+  drawInspector(); drawTrackHeads();
+}
+$("packsBtn").onclick = async () => { await drawPacks(); $("packsDlg").showModal(); };
+
 // 에이전트(MCP)가 songs/ 파일을 바꾸면 화면이 따라갑니다. 바뀌기 전 소리는 A(전)로 남습니다.
 const es = new EventSource("/api/events");
 es.onmessage = async (ev) => {
   const m = JSON.parse(ev.data);
   if (m.type === "ask") return showAsk(m.ask);
   if (m.type === "games") { await loadSongList(songName); return loadGames().catch(() => {}); }
+  if (m.type === "packs") { await reloadMeta(); if ($("packsDlg").open) drawPacks(); if (m.getting?.done && !m.getting.error) toast("인도 악기를 받았습니다", "ok"); return; }
   if (m.type !== "song") return;
   await loadSongList(songName);
   // 부탁으로 새 곡이 처음 저장되면 그 곡을 엽니다

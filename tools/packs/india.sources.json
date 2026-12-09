@@ -1,0 +1,856 @@
+{
+  "name": "TuneSmith India",
+  "license": "CC0 1.0 (모든 원본)",
+  "sources": [
+    {
+      "id": "tabla",
+      "repo": "sonic-pi-net/sonic-pi",
+      "commit": "85db33cb29a6bff1c74e19c28e5dc1c5361fcc5d",
+      "license": "CC0 1.0",
+      "credit": "Sonic Pi samples from freesound.org (dio_333 tabla bols), CC0",
+      "re": "/^etc\\/samples\\/(tabla_[a-z0-9_]+\\.flac|README\\.md)$/",
+      "files": [
+        {
+          "path": "etc/samples/README.md",
+          "size": 16160,
+          "sha1": "137f0ff113ec09fd487182beaad8f82076a32742"
+        },
+        {
+          "path": "etc/samples/tabla_dhec.flac",
+          "size": 10228,
+          "sha1": "01e7a5108a33d2382611aa6af765779753e0e4c9"
+        },
+        {
+          "path": "etc/samples/tabla_ghe1.flac",
+          "size": 18001,
+          "sha1": "127023f1db86ddb8cc7601b6cc49734c201498e0"
+        },
+        {
+          "path": "etc/samples/tabla_ghe2.flac",
+          "size": 77513,
+          "sha1": "1c07aaed8a707408f9b5c0725473b50b2f677daf"
+        },
+        {
+          "path": "etc/samples/tabla_ghe3.flac",
+          "size": 68797,
+          "sha1": "2f7fcc4f924bce0bf8c1a892604c0aab6aa66603"
+        },
+        {
+          "path": "etc/samples/tabla_ghe4.flac",
+          "size": 24456,
+          "sha1": "331399d79f0b923ae694aeb355587a912a24e6c8"
+        },
+        {
+          "path": "etc/samples/tabla_ghe5.flac",
+          "size": 90408,
+          "sha1": "c96910a9cd5033cab03110b19357b2f9a2522259"
+        },
+        {
+          "path": "etc/samples/tabla_ghe6.flac",
+          "size": 105533,
+          "sha1": "2dd90182fafd8ade7c03bc8d4751b7a9f3684e7e"
+        },
+        {
+          "path": "etc/samples/tabla_ghe7.flac",
+          "size": 62033,
+          "sha1": "0f8d6f036bb7dd58d59f93ba9748b7ce0389e810"
+        },
+        {
+          "path": "etc/samples/tabla_ghe8.flac",
+          "size": 18143,
+          "sha1": "1572904e7c8803b52fabd9810a5280c45b673447"
+        },
+        {
+          "path": "etc/samples/tabla_ke1.flac",
+          "size": 2686,
+          "sha1": "69fef794b4e5edae5b9d8bfedc7bcdb6cfbfdaa8"
+        },
+        {
+          "path": "etc/samples/tabla_ke2.flac",
+          "size": 2782,
+          "sha1": "c6b6179c0240746d4378a34766ac3f3e1da181a4"
+        },
+        {
+          "path": "etc/samples/tabla_ke3.flac",
+          "size": 3341,
+          "sha1": "16d4031f9887d94789cd99340c5d32fd6a618d65"
+        },
+        {
+          "path": "etc/samples/tabla_na.flac",
+          "size": 18123,
+          "sha1": "6cf5dfd658ddcea4b4ec4ec808c661f01ce39488"
+        },
+        {
+          "path": "etc/samples/tabla_na_o.flac",
+          "size": 41211,
+          "sha1": "a08eac55d46598341cf5f2df64d21b65e2c4dcce"
+        },
+        {
+          "path": "etc/samples/tabla_na_s.flac",
+          "size": 8164,
+          "sha1": "d57ea776c520881fd6d9a9ffc93027f565cfe97f"
+        },
+        {
+          "path": "etc/samples/tabla_re.flac",
+          "size": 8512,
+          "sha1": "1622fdddeb239f2ac6196da135753de8c2d8a3c6"
+        },
+        {
+          "path": "etc/samples/tabla_tas1.flac",
+          "size": 28895,
+          "sha1": "4be434217fd4f20d707511b70b912c2f7fa8830c"
+        },
+        {
+          "path": "etc/samples/tabla_tas2.flac",
+          "size": 35586,
+          "sha1": "87b5cf115e5d52233ca41e6f1f0d5ef38152a9df"
+        },
+        {
+          "path": "etc/samples/tabla_tas3.flac",
+          "size": 35045,
+          "sha1": "0f1325f84e89bde07b72e20989949a1185b9c939"
+        },
+        {
+          "path": "etc/samples/tabla_te1.flac",
+          "size": 5955,
+          "sha1": "b014669ec7674b24f7d58dd8511c2eb5acc1240a"
+        },
+        {
+          "path": "etc/samples/tabla_te2.flac",
+          "size": 9670,
+          "sha1": "3fbd6e93750a295e017de4f6dcdc9d6a524782e7"
+        },
+        {
+          "path": "etc/samples/tabla_te_m.flac",
+          "size": 7390,
+          "sha1": "09224b06ea6cea0b9fb23d64319a1bd0fb75cdf1"
+        },
+        {
+          "path": "etc/samples/tabla_te_ne.flac",
+          "size": 6190,
+          "sha1": "d6466c898eececdceb281c040081712070a866bd"
+        },
+        {
+          "path": "etc/samples/tabla_tun1.flac",
+          "size": 55873,
+          "sha1": "7b56a52603ef0791eef92313c7b8dd4cc1aaf59b"
+        },
+        {
+          "path": "etc/samples/tabla_tun2.flac",
+          "size": 67653,
+          "sha1": "a8f65dfc9c5be3e1bfac8debd09785ba3a7c1296"
+        },
+        {
+          "path": "etc/samples/tabla_tun3.flac",
+          "size": 52065,
+          "sha1": "a1d069e4d128cf5e99bdd1b9035d824f56ed973a"
+        }
+      ]
+    },
+    {
+      "id": "sitar",
+      "repo": "sfzinstruments/Discord-SFZ-GM-Bank",
+      "commit": "7a9c478fe331f94f246d33332f0adedb25bbbe27",
+      "license": "CC0 1.0",
+      "credit": "Sitar samples by Dr. Narayan Bhagawan Raikar, CC0",
+      "re": "/^Discord GM\\/Melodic\\/105-Sitar\\//",
+      "files": [
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Sitar.sfz",
+          "size": 5999,
+          "sha1": "5c462f450addd007a2d125ddc049fe0bfcf5f4d3"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/SitarSliding.sfz",
+          "size": 2053,
+          "sha1": "15dd0878cd842808f9fada7cd4256ee66bd9dab0"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld01.flac",
+          "size": 221588,
+          "sha1": "fe4bea1a72a356969d206449ae9e37a8162b2812"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld02.flac",
+          "size": 203828,
+          "sha1": "137b379d264fc1b8eca48f8aec72bae8d619f455"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld03.flac",
+          "size": 185902,
+          "sha1": "4b4fb36c0456baec3f195b9d4a06b201e90b15de"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld04.flac",
+          "size": 177293,
+          "sha1": "6494e4c09d171ccb822474eae80716e88f82a59e"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld05.flac",
+          "size": 159580,
+          "sha1": "7a21f489a261fec7f3d15f2635854c683c8fe505"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld06.flac",
+          "size": 145704,
+          "sha1": "d0d547a6ccffe6969f5d77a33d81000915b23202"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld07.flac",
+          "size": 127906,
+          "sha1": "7bbd3f5f23b5ef167eec5e576d7025b001cb2532"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld08.flac",
+          "size": 124916,
+          "sha1": "94655e0ab5431280a47566d13635a900c2eb4c51"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld09.flac",
+          "size": 146335,
+          "sha1": "1c4c0104ee824a4ff4a1e423d586d3eef604dbee"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld10.flac",
+          "size": 97605,
+          "sha1": "f055a3d71fc3f92a4db97f6d841b18312b395b3f"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld11.flac",
+          "size": 54845,
+          "sha1": "180b31f5ae8b15170614afd01d17bd53cfb8fb3f"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld12.flac",
+          "size": 176570,
+          "sha1": "8f25c0948f86ca3498f9f69143de766b311db999"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld13.flac",
+          "size": 93258,
+          "sha1": "1eb4280972d5d0a99c2cd766c0b9c270c35a5b44"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld14.flac",
+          "size": 100447,
+          "sha1": "9b9ab40dea92e3983dae5e188be37f3dcf07c4ee"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld15.flac",
+          "size": 88765,
+          "sha1": "a178684764d38df807c0940d039f1d4f5ccc0601"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld16.flac",
+          "size": 80493,
+          "sha1": "a69fc4614b0826a233d8d396d9fe3d471abb6f27"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld17.flac",
+          "size": 73079,
+          "sha1": "d13b974412d9cafb2923931fcb3b1e8f15073709"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld18.flac",
+          "size": 69193,
+          "sha1": "765e6fb9972e4d2eabcc0832acf022f5409f8b56"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Ssld19.flac",
+          "size": 62830,
+          "sha1": "d4d7af81e894a9b18afa361e7afc6e9625b777e3"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str01.flac",
+          "size": 522440,
+          "sha1": "9582a94e1e442bb6e179f9ffe750739a311ae01d"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str02.flac",
+          "size": 293947,
+          "sha1": "b44e62a5c57806d2adbc5b7793de9e0e0a0d0637"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str03.flac",
+          "size": 266206,
+          "sha1": "76461289144d94c30d56fb79aa3f00e905d670a2"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str04.flac",
+          "size": 252927,
+          "sha1": "3528adc1ab5b4e309c4df189089255351755393a"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str05.flac",
+          "size": 278772,
+          "sha1": "7bc58a171e563c61a5531a1e3436640805102803"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str06.flac",
+          "size": 507397,
+          "sha1": "b078f9654081f98e878531aa4517718b4813d895"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str07.flac",
+          "size": 448260,
+          "sha1": "88d149f7b80657f909bbaa1a3631562553c1b2af"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str08.flac",
+          "size": 368671,
+          "sha1": "98a96c933882789a255e97082d03c3d6ef159c2c"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str09.flac",
+          "size": 316470,
+          "sha1": "de2321128a7b547b2d5812ba58f98e6be77ee0eb"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str10.flac",
+          "size": 409489,
+          "sha1": "4270879734bbe8e0853406775eac8345b9b1ab07"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str11.flac",
+          "size": 342384,
+          "sha1": "eba10a5714b7e4735370bde8d09b10434769ccfa"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str12.flac",
+          "size": 365668,
+          "sha1": "ac4f410441aa1019ec61aa0cef870f281ba22766"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str13.flac",
+          "size": 318601,
+          "sha1": "acdedaf0dcd6cf2232f6c81ce950b90106611a07"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str14.flac",
+          "size": 318885,
+          "sha1": "7b185649c9cac405b134c69220f135c3311cdd27"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str15.flac",
+          "size": 302609,
+          "sha1": "9d34578d5b43d449bfea52c77c537d69686db832"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str16.flac",
+          "size": 182870,
+          "sha1": "eb9f0b1bb75e9d9529fad57dc5bdff1304ca8ff0"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str17.flac",
+          "size": 160534,
+          "sha1": "b985906ce4322769c6e07f4bc2fa5b58e9c5ce60"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str18.flac",
+          "size": 298597,
+          "sha1": "9d48cd4828fef149b7992c00a057ba725b987f02"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str19.flac",
+          "size": 266643,
+          "sha1": "9bfc3e4a843fa9b9e9b371c8b703c8259a037295"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str20.flac",
+          "size": 257697,
+          "sha1": "49e2d50765876b59df7c537d97aac3a1dfa171cc"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str21.flac",
+          "size": 218350,
+          "sha1": "989bffc9c52f8040cfa8083775deca20775f4919"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str22.flac",
+          "size": 260985,
+          "sha1": "e1886edfd0e7ab062fc8d5809ff26fdb3771e133"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str23.flac",
+          "size": 219450,
+          "sha1": "77871c849cc4720b055bb0df1908cf5d8802e393"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str24.flac",
+          "size": 198580,
+          "sha1": "608ab8e1e2ab83dd0e95ad223d21b93fa840c493"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str25.flac",
+          "size": 193258,
+          "sha1": "6d7a127a4105a2e5cd5b2d25ea2320843937c06a"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/Str26.flac",
+          "size": 174431,
+          "sha1": "813ba5e7fee7c8af9abb43942497d2cab26f07b6"
+        },
+        {
+          "path": "Discord GM/Melodic/105-Sitar/readme.md",
+          "size": 118,
+          "sha1": "7169ea9bc32979b80f270b56ff02a7913cbb99fd"
+        }
+      ]
+    },
+    {
+      "id": "shanai",
+      "repo": "sfzinstruments/Discord-SFZ-GM-Bank",
+      "commit": "7a9c478fe331f94f246d33332f0adedb25bbbe27",
+      "license": "CC0 1.0",
+      "credit": "Shanai samples by Dr. Narayan Bhagawan Raikar, CC0",
+      "re": "/^Discord GM\\/Melodic\\/112-Shanai\\//",
+      "files": [
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shanai.sfz",
+          "size": 3452,
+          "sha1": "e875299d231161a15aac378ff0f2754c0247a137"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn01.flac",
+          "size": 616643,
+          "sha1": "ac866c87c75cc042fe83e4ffbb9186e1516317b5"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn02.flac",
+          "size": 570908,
+          "sha1": "b7891f562f244ef11b7420651dc42a0097b54b00"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn03.flac",
+          "size": 526895,
+          "sha1": "7ff0ac13db5786611174a906decdd5c95a2c7a81"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn04.flac",
+          "size": 503621,
+          "sha1": "e12cc90762b0aeeb715da88e33d1ca0a01387d8f"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn05.flac",
+          "size": 465856,
+          "sha1": "cc3484d528470543f727d07baaebd4b01901f976"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn06.flac",
+          "size": 431815,
+          "sha1": "8fd7037ba77039e0d1a056890341f75e6f56f63c"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn07.flac",
+          "size": 398816,
+          "sha1": "795678a73efaf6100afe2eed850d4f708736eb8e"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn08.flac",
+          "size": 384974,
+          "sha1": "bee10dbeffd1040d557ed0df54a9c8b9ddf62509"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn09.flac",
+          "size": 354147,
+          "sha1": "ea134b0c72dede4f9583764145cac24e716c2ce4"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn10.flac",
+          "size": 394073,
+          "sha1": "47f704e5b3867bbb50ac876c9cace9edcbf8bbd6"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn11.flac",
+          "size": 378876,
+          "sha1": "2f1bb8a382407c61b81129dd8f2e661dcfd403f5"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn12.flac",
+          "size": 353997,
+          "sha1": "0d8199ed71308b1f232027bb18107e6a9ae4ff5e"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn13.flac",
+          "size": 416806,
+          "sha1": "9a4fa4e23b17dcdd02d67a80aea81f08d952dcc2"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn14.flac",
+          "size": 390694,
+          "sha1": "7a0a9bdf83b07da0f9a5ed6c8c612d5a13a89d2f"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn15.flac",
+          "size": 371696,
+          "sha1": "8cd4983ccddf66b7e8a898671b8b525e4e4a37e4"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn16.flac",
+          "size": 407391,
+          "sha1": "2aac9b652f9bfef9666106590eb47a0afa5f0ccd"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn17.flac",
+          "size": 373751,
+          "sha1": "a11943582306b034aa9e72d02074d1df86e82d2a"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn18.flac",
+          "size": 404215,
+          "sha1": "8b1d322b16108dd3a953cb637d343bf07f38c69f"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn19.flac",
+          "size": 379945,
+          "sha1": "95d8b3460fd3f4e7a233b51904133a3afe5b5fde"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn20.flac",
+          "size": 326482,
+          "sha1": "5cdd5f86cfbff777cbf77b901a64be7566bc48d0"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn21.flac",
+          "size": 309241,
+          "sha1": "2293acd6a1f077857a5a0270b7d594951ee3be45"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/Shn22.flac",
+          "size": 282473,
+          "sha1": "831c2d7cc44dcb0b5af010ec54b66e6f35a5a70a"
+        },
+        {
+          "path": "Discord GM/Melodic/112-Shanai/readme.md",
+          "size": 70,
+          "sha1": "552dc50657e7bdb3764c2897782198290a5baed0"
+        }
+      ]
+    },
+    {
+      "id": "harmonium",
+      "repo": "EternoSeeker/web-lehra-app",
+      "commit": "39ad8df03ffdc5fa9bc592dd4f36ac45fe9d9c13",
+      "license": "CC0 1.0",
+      "credit": "Harmonium cut by cabled_mess (freesound pack 29512) from a recording by donyaquick (freesound 330410), CC0",
+      "re": "/^public\\/samples\\/harmonium\\//",
+      "files": [
+        {
+          "path": "public/samples/harmonium/LICENSE.txt",
+          "size": 412,
+          "sha1": "d5f8cb6037fb85ec3b93161c3e1847b7557e4c98"
+        },
+        {
+          "path": "public/samples/harmonium/a2.mp3",
+          "size": 52461,
+          "sha1": "d5788553cc65da4a654df32bab203e8c0a7d96f8"
+        },
+        {
+          "path": "public/samples/harmonium/a3.mp3",
+          "size": 47757,
+          "sha1": "b214d3a2303c9ce5830675b0297bc2693639f7e5"
+        },
+        {
+          "path": "public/samples/harmonium/a4.mp3",
+          "size": 46749,
+          "sha1": "3204584c3b64a9570bdfb70de7c6db64f7d914ac"
+        },
+        {
+          "path": "public/samples/harmonium/as2.mp3",
+          "size": 63885,
+          "sha1": "0286fbea2eb9a62ea1f2d54e8412a3f4dc736838"
+        },
+        {
+          "path": "public/samples/harmonium/as3.mp3",
+          "size": 64557,
+          "sha1": "1517a0b5c5fa68657f779545472136233693c279"
+        },
+        {
+          "path": "public/samples/harmonium/as4.mp3",
+          "size": 53133,
+          "sha1": "8246833d86f0b1565b3b1233fa493b35bb9758fa"
+        },
+        {
+          "path": "public/samples/harmonium/b2.mp3",
+          "size": 45741,
+          "sha1": "5d0a534001069efc935cdbd845ca2e45ffbcf4a6"
+        },
+        {
+          "path": "public/samples/harmonium/b3.mp3",
+          "size": 57501,
+          "sha1": "becaa38f1698720f96763a52341ac1d507d4d63b"
+        },
+        {
+          "path": "public/samples/harmonium/b4.mp3",
+          "size": 49437,
+          "sha1": "555cac419590611445908d98d374b8c51ee5591d"
+        },
+        {
+          "path": "public/samples/harmonium/c2.mp3",
+          "size": 53469,
+          "sha1": "2a216e630bcfc401504a654a0515bb2d04604c8a"
+        },
+        {
+          "path": "public/samples/harmonium/c3.mp3",
+          "size": 46749,
+          "sha1": "8b2810a40e0d71f7a4c6ac2c00773cb6a23f9f3e"
+        },
+        {
+          "path": "public/samples/harmonium/c4.mp3",
+          "size": 51453,
+          "sha1": "3bc2d475debb4dcee0a837c84d0f46df74e903ee"
+        },
+        {
+          "path": "public/samples/harmonium/c5.mp3",
+          "size": 55485,
+          "sha1": "875e9267166972eb5cbe8d7406c044b2ec4eef8d"
+        },
+        {
+          "path": "public/samples/harmonium/cs2.mp3",
+          "size": 62205,
+          "sha1": "25513525b2a41305551ecb618d1afc29e0b34df7"
+        },
+        {
+          "path": "public/samples/harmonium/cs3.mp3",
+          "size": 45405,
+          "sha1": "f6df3588f7e5cf204ff06340e4db603ce708ff1a"
+        },
+        {
+          "path": "public/samples/harmonium/cs4.mp3",
+          "size": 52797,
+          "sha1": "5e296dd6ef9b02fc72819c3e63a7008005aeb77b"
+        },
+        {
+          "path": "public/samples/harmonium/cs5.mp3",
+          "size": 58845,
+          "sha1": "0a5462620515f1ee975f42e14258b50f7ab1fde1"
+        },
+        {
+          "path": "public/samples/harmonium/d2.mp3",
+          "size": 53805,
+          "sha1": "3c263d524955f758defb0ddc9a2e435d1f11ec59"
+        },
+        {
+          "path": "public/samples/harmonium/d3.mp3",
+          "size": 50445,
+          "sha1": "da8288e1b403834721121ace5396f44bf6bab802"
+        },
+        {
+          "path": "public/samples/harmonium/d4.mp3",
+          "size": 62877,
+          "sha1": "906870101f0416ab3966b13d56d27facfe09f5b3"
+        },
+        {
+          "path": "public/samples/harmonium/d5.mp3",
+          "size": 62205,
+          "sha1": "508fa12ad83e74ec453c2a4b3f29eaf246041bee"
+        },
+        {
+          "path": "public/samples/harmonium/ds2.mp3",
+          "size": 47757,
+          "sha1": "fa9da23ba547322cf72a3c68f62255ca4673d29d"
+        },
+        {
+          "path": "public/samples/harmonium/ds3.mp3",
+          "size": 65229,
+          "sha1": "7bb054ef45ad4fc6883d22100648deb3fc5920f2"
+        },
+        {
+          "path": "public/samples/harmonium/ds4.mp3",
+          "size": 65229,
+          "sha1": "8c2835ed4e498db063e73cac7fc40331fadaa5e3"
+        },
+        {
+          "path": "public/samples/harmonium/e2.mp3",
+          "size": 53133,
+          "sha1": "e21a5612459a1608d0010eaa533937fec1b943da"
+        },
+        {
+          "path": "public/samples/harmonium/e3.mp3",
+          "size": 46077,
+          "sha1": "2ce7bc4f8e99f3263a38c52b8d5cd74a2d3c427e"
+        },
+        {
+          "path": "public/samples/harmonium/e4.mp3",
+          "size": 48093,
+          "sha1": "21c52401438db661f202a16169ab3c74e0f8660a"
+        },
+        {
+          "path": "public/samples/harmonium/f2.mp3",
+          "size": 65901,
+          "sha1": "a8ea9f0f5e869eda2970804ee51e69c658cc30ad"
+        },
+        {
+          "path": "public/samples/harmonium/f3.mp3",
+          "size": 47757,
+          "sha1": "9576ecd0b70e33ed06c3af3d605360c662959812"
+        },
+        {
+          "path": "public/samples/harmonium/f4.mp3",
+          "size": 52797,
+          "sha1": "dcead6414153f1a2c91923db9e835fb8b7a57a34"
+        },
+        {
+          "path": "public/samples/harmonium/fs2.mp3",
+          "size": 50109,
+          "sha1": "423f853d07fa252923ac77ab46ec7d91106384bc"
+        },
+        {
+          "path": "public/samples/harmonium/fs3.mp3",
+          "size": 63213,
+          "sha1": "cc88cc9990ce155414d1ee33b7ed8dd2407cd508"
+        },
+        {
+          "path": "public/samples/harmonium/fs4.mp3",
+          "size": 57501,
+          "sha1": "66664c33419f1e770672b065cbdfbcf11be93ab2"
+        },
+        {
+          "path": "public/samples/harmonium/g2.mp3",
+          "size": 45741,
+          "sha1": "6108fc5ba31777e566a55d0a20ed98f5dada0551"
+        },
+        {
+          "path": "public/samples/harmonium/g3.mp3",
+          "size": 54477,
+          "sha1": "e71124c75b4c07ec53244c8a6cc875d296abc041"
+        },
+        {
+          "path": "public/samples/harmonium/g4.mp3",
+          "size": 54141,
+          "sha1": "f3a21d763d6575fe06f6cd96a3fde2281a7c2121"
+        },
+        {
+          "path": "public/samples/harmonium/gs2.mp3",
+          "size": 45405,
+          "sha1": "f94081dab414ad9b93b80e13ae31b95102fd3816"
+        },
+        {
+          "path": "public/samples/harmonium/gs3.mp3",
+          "size": 46413,
+          "sha1": "db1ebccb85205e0d9be4ed785c77040e9f8331d5"
+        },
+        {
+          "path": "public/samples/harmonium/gs4.mp3",
+          "size": 60525,
+          "sha1": "0f40e147df2b383d108a97f8138ee90d223e9221"
+        }
+      ]
+    },
+    {
+      "id": "manjira",
+      "repo": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "license": "CC0 1.0",
+      "credit": "Finger cymbals, Versilian Community Sample Library, CC0",
+      "re": "/Finger Cymbals\\/Fing_Cymb\\.wav$/",
+      "files": [
+        {
+          "path": "Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav",
+          "size": 1678354,
+          "sha1": "bec68309c0e1fba1ebd94a690a55643d072fe15a"
+        }
+      ]
+    },
+    {
+      "id": "framedrum",
+      "repo": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "license": "CC0 1.0",
+      "credit": "Frame drum, Versilian Community Sample Library, CC0",
+      "re": "/Frame Drum\\/HDrum[LS]_(Hand|Hit|HitMuted)_.*\\.wav$/",
+      "files": [
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hand_rr1_Sum.wav",
+          "size": 205484,
+          "sha1": "74752d50a1f86b25cc9a7f5c06c7d2420b27cfe7"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav",
+          "size": 305388,
+          "sha1": "401c1638c3e7bf730a275575c64cc1e0658a3e17"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr2_Sum.wav",
+          "size": 287200,
+          "sha1": "5db6279874d8a968b4aa0aaa2ddbd9b075d05f2b"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav",
+          "size": 301668,
+          "sha1": "a743c67d21d32d085b5a77b7963042f102226a6b"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr2_Sum.wav",
+          "size": 326976,
+          "sha1": "543494a42c6293f8b334a3937e4f7180c64481c6"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav",
+          "size": 659856,
+          "sha1": "d1178f9bc9be4abd7d3e3b02916b232dafc8d470"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav",
+          "size": 607780,
+          "sha1": "9090f319d7f4952ecfcf2916bdbea76b39fd5d3c"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav",
+          "size": 637712,
+          "sha1": "d8b46cb21285d02b2c70a0dad1d4d9093ff6976f"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav",
+          "size": 575896,
+          "sha1": "9f9d14aa73f2a29ca4d33fb5599c8b84f7cf181b"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hand_v1_rr1_Sum.wav",
+          "size": 148516,
+          "sha1": "6bd3d9c9ad0d19c48cbda3ea21b3b4cec71e1ff7"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav",
+          "size": 180420,
+          "sha1": "bd9f1d43a89924036656ffde8560731b92491c7e"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr2_Sum.wav",
+          "size": 164000,
+          "sha1": "92f72fe4a897a229bf949263f5d5c9ad23d8c77d"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr1_Sum.wav",
+          "size": 173168,
+          "sha1": "3496c24a8450e4360640176247d21a70962e4179"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr2_Sum.wav",
+          "size": 175876,
+          "sha1": "a41cb6aa3152d09d5161a52db91fec2eaae95ed5"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav",
+          "size": 456272,
+          "sha1": "b476cd61f4b04c097a2f7e5448ecb418416f469b"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr2_Sum.wav",
+          "size": 377260,
+          "sha1": "14d6b9c218c0deeb46ee524b8c3c378a11b9ec2a"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav",
+          "size": 370992,
+          "sha1": "5e2ab60690c10767a56706dc42015c92a9bcf939"
+        },
+        {
+          "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav",
+          "size": 491912,
+          "sha1": "5e21cb0502f58c9e431a1e4b90ac6fe0e96d1fe7"
+        }
+      ]
+    }
+  ]
+}

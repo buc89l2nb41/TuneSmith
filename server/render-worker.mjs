@@ -3,7 +3,7 @@ import { parentPort } from "node:worker_threads";
 import { renderSong, beatInfo } from "../src/node/make.js";
 import { arrange } from "../src/core/arrange.js";
 import { renderScore } from "../src/render/render.js";
-import { banksFor } from "../src/node/banks.js";
+import { banksFor, refreshPacks } from "../src/node/banks.js";
 import { checkAudio, summarize } from "../src/check/check.js";
 import { encodeWav } from "../src/render/wav.js";
 import { createHash } from "node:crypto";
@@ -26,6 +26,7 @@ function meterInfo(pcm, gain) {
 
 /** 트랙별 소리(스템): 트랙 하나씩 따로 연주하고 전체 곡과 같은 마스터 이득을 곱합니다. 에디터의 M/S를 다시 연주 없이 바로 듣는 데 씁니다. */
 function stems(id, song, gain) {
+  refreshPacks();
   const score = arrange(song);
   if (score.errors.length) { parentPort.postMessage({ id, error: score.errors.join("; ") }); return; }
   const banks = banksFor(score);

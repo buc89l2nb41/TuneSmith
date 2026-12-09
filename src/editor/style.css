@@ -418,3 +418,8 @@ dialog label.check input { height: auto; }
 .gmove { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0 2px; flex-wrap: wrap; }
 .gmove select { height: 30px; }
 .grow2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* 악기 소리 묶음 */
+.glist .g .lic { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-left: 6px; background: #24402c; color: #9be3ae; }
+.glist .g .lic.by { background: #403a24; color: #e8cf86; }
+.glist .g .p a { color: inherit; }

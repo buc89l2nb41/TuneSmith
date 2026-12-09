@@ -66,6 +66,13 @@ const MOODS = {
   funk: { ko: "펑크 그루브", mode: "dorian", bpm: [98, 112], keys: ["E", "A", "D", "G"],
     progs: [["i7 | IV7 | i7 | IV7", "bIIImaj7 | IV7 | v7 | i7"], ["i7 | i7 | IV7 | IV7", "bVII | IV7 | i7 | v7"]],
     melody: ["alto_sax", "trumpet", "synth_brass"], harmony: [["strum", "muted_guitar", "funk16"], ["chords", "clavinet", "stab"]], pad: null, bass: ["slap_bass", "funk"], drums: "funk", kit: "standard", energy: [0.6, 0.8] },
+  // 인도풍 (TuneSmith India 사운드폰트: node tools/get-banks.mjs --only india). 화음 대신 으뜸음·5음 지속(드론) 위주
+  temple: { ko: "새벽 사원 (인도풍)", mode: "bhairav", bpm: [64, 78], keys: ["C", "C#", "D"],
+    progs: [["I5 | I5 | bII | I5", "I5 | iv | bII | I5"], ["I5 | bII | I5 | I5", "iv | bII | I5 | I5"]],
+    melody: ["shehnai", "sitar_india"], harmony: [["ostinato", "sitar_india", "8th"]], pad: "harmonium", bass: null, drums: "teentaal", kit: "tabla", energy: [0.35, 0.55] },
+  bazaar: { ko: "북적이는 시장 (인도풍)", mode: "khamaj", bpm: [104, 120], keys: ["D", "E", "G"],
+    progs: [["I | bVII | I | I", "IV | bVII | I | V"], ["I | I | bVII | I", "IV | IV | bVII | I"]],
+    melody: ["sitar_india", "shehnai"], harmony: [["ostinato", "harmonium", "8th"]], pad: null, bass: null, drums: "keherwa", kit: "tabla", energy: [0.55, 0.75] },
 };
 
 export const MOOD_NAMES = Object.fromEntries(Object.entries(MOODS).map(([k, v]) => [k, v.ko]));
@@ -74,6 +81,8 @@ export const MOOD_NAMES = Object.fromEntries(Object.entries(MOODS).map(([k, v]) 
 export function guessMood(text) {
   const s = String(text || "").toLowerCase();
   const table = [
+    ["bazaar", /시장|바자|bazaar|market|축제|festival/], ["temple", /사원|새벽|명상|temple|dawn|meditat/],
+    ["bazaar", /인도|india|indian|라가|raga|타블라|tabla|시타르|sitar|발리우드|bollywood/],
     ["lofi", /로파이|lo-?fi|공부|chill|칠/], ["trap", /트랩|trap|808/], ["boombap", /붐뱁|boom ?bap|힙합|hip ?-?hop|랩|rap/],
     ["funk", /펑크|펑키|funk|groove|그루브|디스코|disco/], ["rock", /록|락|밴드|rock|band|기타 ?리프|guitar/],
     ["battle", /전투|싸움|보스|battle|fight|boss|combat/], ["heroic", /영웅|모험|웅장|heroic|epic|adventure/],

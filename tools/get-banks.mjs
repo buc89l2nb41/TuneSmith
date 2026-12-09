@@ -1,7 +1,11 @@
 // 사운드폰트 받기 (없을 때만). node tools/get-banks.mjs [--only musescore]
 // MuseScore_General (MIT, 약 206MB): MuseScore 공식 배포처(OSUOSL)
 // GeneralUser GS (GeneralUser GS License v2.0, 약 31MB): 제작자의 GitHub 저장소
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+// TuneSmith India (원본 모두 CC0, 약 29MB): tools/packs/india.sources.json의 저장소·커밋에서 샘플을 받아
+//   tools/build-india.mjs가 banks/india/TuneSmith_India.sf2로 묶습니다. 받은 파일은 git 해시로 확인합니다.
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { ROOT } from "../src/node/banks.js";
 
@@ -29,5 +33,34 @@ for (const [name, s] of Object.entries(SETS)) {
     const r = await fetch(s.base + f);
     if (!r.ok) { process.stderr.write(`실패 ${r.status}: ${f}\n`); process.exitCode = 1; continue; }
     writeFileSync(dest, Buffer.from(await r.arrayBuffer()));
+  }
+}
+
+// ---------------------------------------------------------------- TuneSmith India (CC0 샘플을 받아 사운드폰트로 묶기)
+if (!only || only === "india") {
+  const src = JSON.parse(readFileSync(path.join(ROOT, "tools/packs/india.sources.json"), "utf8"));
+  const gitSha = (buf) => createHash("sha1").update(`blob ${buf.length}\0`).update(buf).digest("hex");
+  let bad = 0;
+  for (const s of src.sources) {
+    const dir = path.join(ROOT, "banks/india/src", s.id);
+    mkdirSync(dir, { recursive: true });
+    for (const f of s.files) {
+      const dest = path.join(dir, path.basename(f.path));
+      if (existsSync(dest) && gitSha(readFileSync(dest)) === f.sha1) continue;
+      const url = `https://raw.githubusercontent.com/${s.repo}/${s.commit}/${f.path.split("/").map(encodeURIComponent).join("/")}`;
+      process.stderr.write(`받는 중: ${s.id}/${path.basename(f.path)}
+`);
+      const r = await fetch(url);
+      const buf = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      if (!buf || gitSha(buf) !== f.sha1) { process.stderr.write(`실패(${r.status}, 해시 다름): ${url}
+`); bad++; continue; }
+      writeFileSync(dest, buf);
+    }
+  }
+  if (bad) { process.exitCode = 1; process.stderr.write(`India: ${bad}개를 받지 못해 사운드폰트를 만들지 않았습니다
+`); }
+  else if (!existsSync(path.join(ROOT, "banks/india/TuneSmith_India.sf2")) || process.argv.includes("--rebuild")) {
+    const r = spawnSync(process.execPath, [path.join(ROOT, "tools/build-india.mjs")], { stdio: "inherit" });
+    if (r.status !== 0) process.exitCode = 1;
   }
 }

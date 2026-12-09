@@ -4,10 +4,12 @@
 
 ## 실행
 - 사운드폰트 받기(처음 한 번, 약 240MB): `node tools/get-banks.mjs` → `banks/` (저장소에 올리지 않음)
+  - 인도 악기만: `node tools/get-banks.mjs --only india` (CC0 원본을 받아 `tools/build-india.mjs`로 묶음, `--rebuild`로 다시 묶기)
 - 에디터: `npm start` → http://localhost:5191 (`PORT=5192 npm start`로 다른 포트). 미리보기 설정은 `.claude/launch.json`.
 - MakerHub 플러그인 / 에이전트용 MCP: `node makerhub/server.ts` (stdio, 포트 없음). 설명 파일 `makerhub-plugin.json`.
   `makerhub/hub.ts`는 MakerHub 시작 틀 그대로라 고치지 않습니다.
   약속 검사: `node D:/Claude/MakerHub/scripts/check-plugin.mjs . --skip-paid-refusal`
+- 받은 소리 묶음: `banks/packs/<id>/`(pack.json에 출처·라이선스). 부탁하기·MCP `sound_add`가 CC0·퍼블릭 도메인·CC BY만 받습니다. 지우기는 에디터 소리 단추.
 - 내보내기 CLI: `node tools/make.mjs <곡.song.json> [출력폴더] [--stems] [--no-ogg]`
 - 사운드폰트 안 음색 목록 다시 읽기(사운드폰트를 바꿨을 때): `node tools/scan-banks.mjs` → `src/core/presets.js`
 - 모든 음색이 소리 나는지: `node --max-old-space-size=12000 tools/check-sounds.mjs` (약 80초, 메모리 많이 씀)

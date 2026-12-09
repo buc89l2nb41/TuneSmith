@@ -2,7 +2,8 @@
 import { parseKey, parseProgression, noteToMidi } from "./theory.js";
 import { instrument, KITS, resolveBank } from "./instruments.js";
 
-export const FORMAT_VERSION = 3; // 2: notes[섹션]에 음표 목록([박, 길이, 음, 세기])도 쓸 수 있음. 3: 트랙별 bank를 없애고 곡의 banks로만 고름
+export const FORMAT_VERSION = 4; // 2: notes[섹션]에 음표 목록([박, 길이, 음, 세기])도 쓸 수 있음. 3: 트랙별 bank를 없애고 곡의 banks로만 고름. 4: 미끄러지는 음(A4:1>C5, 음표 5번째 값), 라가 음계
+const OLD_FORMATS = [1, 2, 3];
 
 export const ROLES = {
   melody: ["auto"],
@@ -12,7 +13,7 @@ export const ROLES = {
   arpeggio: ["up8", "updown8", "up16", "broken8", "harp"],
   strum: ["folk", "pop8", "ballad", "waltz", "fingerpick", "power8", "funk16"],
   bass: ["root", "root8", "root5", "walking", "octave", "syncop", "sub", "funk"],
-  drums: ["pop", "rock", "halftime", "four", "shuffle", "brush", "march", "tribal", "light", "orchestral", "boombap", "trap", "lofi", "funk"],
+  drums: ["pop", "rock", "halftime", "four", "shuffle", "brush", "march", "tribal", "light", "orchestral", "boombap", "trap", "lofi", "funk", "keherwa", "dadra", "teentaal", "chaal"],
   ostinato: ["8th", "16th"],
 };
 
@@ -22,7 +23,7 @@ const DEFAULT_STYLE = { melody: "auto", counter: "auto", pad: "sustain", chords:
 export function normalizeSong(input) {
   const errors = [];
   const s = JSON.parse(JSON.stringify(input || {}));
-  if (s.format && ![1, 2, FORMAT_VERSION].includes(s.format)) errors.push(`format ${s.format}은 모르는 형식입니다 (지금은 ${FORMAT_VERSION})`);
+  if (s.format && ![...OLD_FORMATS, FORMAT_VERSION].includes(s.format)) errors.push(`format ${s.format}은 모르는 형식입니다 (지금은 ${FORMAT_VERSION})`);
   s.format = FORMAT_VERSION;
   s.title = String(s.title || "Untitled");
   s.seed = Number.isFinite(Number(s.seed)) ? Number(s.seed) >>> 0 : 1;
@@ -36,6 +37,7 @@ export function normalizeSong(input) {
   s.swing = Math.max(0, Math.min(1, Number(s.swing) || 0));
   s.humanize = s.humanize === undefined ? 0.5 : Math.max(0, Math.min(1, Number(s.humanize)));
   s.banks = s.banks === "all" ? "all" : "safe";
+  if (s.cc0Only !== true) delete s.cc0Only; // 켜면: 받은 소리 묶음 중 CC0·퍼블릭 도메인만 (CC BY 소리는 오류)
   s.loudness = Number.isFinite(Number(s.loudness)) ? Number(s.loudness) : -16;
   s.loop = s.loop !== false;
   s.tail = Number.isFinite(Number(s.tail)) ? Math.max(0, Number(s.tail)) : 2.5;

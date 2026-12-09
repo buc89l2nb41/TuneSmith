@@ -1,18 +1,20 @@
 // 에디터의 "부탁하기" 칸: 이 PC에 설치되어 로그인된 Claude Code를 부탁 한 번마다 실행합니다.
 // 화면은 글만 보냅니다. Claude는 열려 있는 곡 하나(name)만 고치고, 저장하면 화면이 바로 따라갑니다(SSE).
 //   쓸 수 있음 : 이 폴더 읽기(Read·Glob·Grep, 폴더 밖은 막힘), TuneSmith 곡 도구(아래 TOOLS). 저장은 이 곡 이름으로만(TUNESMITH_ASK_SONG).
-//   못 씀      : 셸 명령, 인터넷, 파일 쓰기·고치기, 다른 곡 저장
+//                없는 악기 소리 찾기(WebSearch·WebFetch)와 받아 넣기(sound_add: CC0·퍼블릭 도메인·CC BY만, 라이선스 글을 도구가 직접 확인).
+//   못 씀      : 셸 명령, 파일 쓰기·고치기, 다른 곡 저장
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFile } from "node:child_process";
 
 const WIN = process.platform === "win32";
-const TOOLS = ["instrument_list", "song_list", "song_get", "song_save", "song_sketch", "song_make"].map((t) => `mcp__tunesmith__${t}`);
+const TOOLS = [...["instrument_list", "song_list", "song_get", "song_save", "song_sketch", "song_make", "sound_add"].map((t) => `mcp__tunesmith__${t}`), "WebSearch", "WebFetch"];
 // 일하는 동안 사람에게 보이는 말
 const DOING = {
   Read: "만드는 법을 살펴보는 중", Glob: "만드는 법을 살펴보는 중", Grep: "만드는 법을 살펴보는 중",
   instrument_list: "쓸 수 있는 악기를 보는 중", song_list: "곡 목록을 보는 중", song_get: "지금 곡을 읽는 중",
   song_sketch: "분위기에 맞는 초안을 쓰는 중", song_save: "악보를 쓰고 검사하는 중", song_make: "연주해서 그림으로 확인하는 중",
+  WebSearch: "없는 악기 소리를 찾는 중", WebFetch: "소리의 라이선스를 확인하는 중", sound_add: "악기 소리를 받아 넣는 중",
 };
 
 const rules = (name) => `당신은 TuneSmith 에디터의 "부탁하기" 칸에서 사람의 부탁을 받아 게임 음악을 만들거나 고칩니다. 사람은 음악 용어를 모를 수 있고, 당신이 저장하면 에디터가 곧바로 다시 연주해 들려줍니다.
@@ -20,6 +22,13 @@ const rules = (name) => `당신은 TuneSmith 에디터의 "부탁하기" 칸에�
 - 곡 이름은 "${name}" 하나입니다. 저장(song_save, song_sketch의 save)은 이 이름으로만 할 수 있습니다. 파일을 직접 쓰거나 고치지 않습니다.
 - 고치는 부탁이면 먼저 song_get {name: "${name}"}으로 지금 곡을 봅니다. 사람이 에디터에서 고쳤을 수 있으니 매번 새로 읽습니다. 부탁과 상관없는 트랙·구간·값은 건드리지 않습니다. notes에 음표 목록([[박, 길이, 음, 세기], ...])으로 적힌 것은 사람이 손으로 고친 것이니 부탁이 없으면 그대로 둡니다.
 - 악기는 instrument_list의 이름만 씁니다. 실제 악기 녹음 샘플로 연주되니, 부탁한 악기 소리에 가까운 것을 고릅니다.
+- 부탁한 악기가 목록에 없고 비슷한 것으로 대신하기 어려우면, 인터넷에서 그 악기의 녹음 샘플을 찾아 sound_add로 넣고 씁니다(사람에게 묻지 않고 알아서).
+  - 찾는 것: 음마다 따로 녹음한 샘플(멀티샘플, 예: erhu_C4.wav, erhu_D4.wav …)이나 타악기 한 번씩 친 소리. 곡 전체 녹음·루프·연주 영상은 안 됩니다.
+  - 라이선스는 CC0·퍼블릭 도메인을 먼저 찾고, 없으면 CC BY(출처 표시)를 씁니다. 비상업(NC)·변경 금지(ND)·동일 조건(SA)·라이선스 모름은 쓰지 않습니다. WebFetch로 라이선스가 실제로 적힌 글을 확인하고 그 주소를 license.url에 넣습니다.
+  - 받기 쉬운 곳: GitHub 저장소(raw.githubusercontent.com 주소, LICENSE 파일), archive.org, 대학·박물관 샘플 모음. 로그인해야 받는 곳(Freesound 원본 등)은 안 됩니다.
+  - 한 번에 너무 많이 받지 않습니다(악기 하나에 샘플 10~40개, 세기 하나). 실패하면 돌아온 파일 목록을 보고 samples·match를 고쳐 다시 부릅니다.
+  - 곡 설계의 cc0Only가 true면 CC0·퍼블릭 도메인 소리만 넣습니다.
+  - 마지막 답에 어떤 소리를 어디서 받았는지(악기, 만든 사람, 라이선스)를 한 문장으로 꼭 말하고, CC BY면 "게임 크레딧에 출처를 적어야 한다"고 말합니다.
 - 멜로디는 직접 씁니다. song_save가 돌려주는 generatedMelody를 출발점으로 고쳐도 됩니다. 강박(1·3박)에는 화음 구성음을 두고, 악구는 4마디로, 같은 리듬을 되풀이하다 4마디째에 마칩니다. 반주·드럼도 notes[구간]에 음표 목록으로 직접 쓸 수 있습니다.
 - song_save의 악보 검사(problems)가 깨끗해질 때까지 고칩니다. 소리를 눈으로 확인해야 할 큰 변화면 song_make {name: "${name}", ogg: false}로 한 번 연주하고 overview.png를 Read로 봅니다. 작은 고침이면 연주하지 않아도 됩니다(사람이 에디터에서 바로 듣습니다).
 - 기존 곡·게임 음악의 멜로디나 화성 진행을 그대로 옮기지 않습니다. "○○처럼" 부탁이면 장르와 느낌만 살린 새 곡으로 만듭니다.
@@ -64,7 +73,7 @@ export class Ask {
     Object.assign(job, { running: true, doing: "부탁을 읽는 중", error: null, stopped: false });
     const mcp = { mcpServers: { tunesmith: { command: process.execPath, args: [path.join(this.root, "makerhub", "server.ts")], env: { TUNESMITH_ASK_SONG: name, ...(game ? { TUNESMITH_ASK_GAME: game } : {}) } } } };
     const args = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default", "--setting-sources", "project",
-      "--tools", "Read,Glob,Grep", "--allowedTools", TOOLS.join(","),
+      "--tools", "Read,Glob,Grep,WebSearch,WebFetch", "--allowedTools", TOOLS.join(","),
       "--strict-mcp-config", "--mcp-config", JSON.stringify(mcp), "--append-system-prompt", rules(name)];
     if (this.session) args.push("--resume", this.session);
     // API 키는 넘기지 않습니다. 로그인된 Claude 요금제로만 돌고, 유료 API 계정은 쓰지 않습니다.

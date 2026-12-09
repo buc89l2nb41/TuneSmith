@@ -1,0 +1,66 @@
+{
+  "format": 4,
+  "title": "Evening River (Erhu)",
+  "mood": "쓸쓸한 저녁 강가",
+  "seed": 1,
+  "key": "D minor",
+  "bpm": 66,
+  "meter": 4,
+  "swing": 0,
+  "banks": "safe",
+  "loudness": -16,
+  "loop": true,
+  "sections": {
+    "A": {
+      "bars": 8,
+      "chords": "Dm | Bb | Gm | A | Dm | F | Gm A | Dm",
+      "energy": 0.35
+    },
+    "B": {
+      "bars": 8,
+      "chords": "Bb | F | Gm | Dm | Bb | F | Gm | A",
+      "energy": 0.5
+    }
+  },
+  "form": [
+    "A",
+    "B"
+  ],
+  "tracks": [
+    {
+      "id": "erhu",
+      "instrument": "erhu",
+      "role": "melody",
+      "volume": 0.85,
+      "pan": 0.05,
+      "reverb": 0.45,
+      "notes": {
+        "A": "A4:1.5 C5:.5 D5:1 F5:1 | D5:1.5 C5:.5 Bb4:1 F4:1 | G4:1 Bb4:.5 C5:.5 D5:1.5 C5:.5 | E5:3 r:1 | A4:1.5 C5:.5 D5:1 G5:1>A5 | A5:1.5 G5:.5 F5:1 C5:1 | D5:1 Bb4:.5 C5:.5 E5:1.5 A4:.5 | D5:3 r:1",
+        "B": "D5:2 F5:1 G5:1 | A5:2 F5:1 G5:1 | G5:1 F5:.5 D5:.5 Bb4:1 C5:1 | A4:3 r:1 | D5:2 F5:1 A5:1 | A5:2 F5:1 C5:1 | D5:1 C5:.5 Bb4:.5 G4:1 Bb4:1 | A4:1>C5 E5:2 r:1"
+      }
+    },
+    {
+      "id": "zither",
+      "instrument": "koto",
+      "role": "arpeggio",
+      "style": "harp",
+      "volume": 0.5,
+      "pan": -0.3,
+      "reverb": 0.4
+    },
+    {
+      "id": "pad",
+      "instrument": "slow_strings",
+      "role": "pad",
+      "volume": 0.42
+    },
+    {
+      "id": "bass",
+      "instrument": "cello",
+      "role": "bass",
+      "style": "root",
+      "volume": 0.55,
+      "pan": 0.2
+    }
+  ]
+}
