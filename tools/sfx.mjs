@@ -1,4 +1,4 @@
-// 효과음 굽기 CLI: node tools/sfx.mjs <레시피.sfx.json 또는 이름> [출력폴더] [--no-ogg] [--web] [--only=a,b]
+// 효과음 굽기 CLI: node tools/sfx.mjs <레시피.sfx.json 또는 이름> [출력폴더] [--no-ogg] [--web] [--only=a,b] [--params=speed=8,throttle=0.5]
 //   --web: 구운 뒤 머리 없는 Chrome에서 웹 합성과 비교(sfx_check {web: true}와 같음)
 import path from "node:path";
 import { resolveBank, makeSfx, checkSfxDir, sfxBrief } from "../src/node/sfxmake.js";
@@ -9,7 +9,9 @@ const ref = rest[0].endsWith(".json") ? { file: path.resolve(rest[0]) } : { name
 const { json } = resolveBank(ref);
 const out = path.resolve(rest[1] || `exports/sfx/${json.title || "sfx"}`);
 const only = flags.find((f) => f.startsWith("--only="))?.slice(7).split(",");
-const rep = makeSfx(json, out, { ogg: !flags.includes("--no-ogg"), only });
+const pf = flags.find((f) => f.startsWith("--params="))?.slice(9);
+const params = pf ? Object.fromEntries(pf.split(",").map((kv) => { const [k, v] = kv.split("="); return [k, Number(v)]; })) : undefined;
+const rep = makeSfx(json, out, { ogg: !flags.includes("--no-ogg"), only, params });
 console.log(JSON.stringify(sfxBrief(rep), null, 1));
 if (flags.includes("--web") && rep.ok) {
   const chk = await checkSfxDir(out, { web: true });

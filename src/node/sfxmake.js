@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readBank } from "../sfx/schema.js";
+import { readBank, checkParamValues } from "../sfx/schema.js";
 import { renderSound } from "../sfx/synth.js";
 import { measure, checkSound, diffMeasures, compareSounds } from "../sfx/measure.js";
 import { encodeWav, decodeWav } from "../render/wav.js";
@@ -41,36 +41,73 @@ export function saveBank(name, json) {
   return p;
 }
 
-/** 더블클릭으로 열리는 듣기 페이지: 웹 합성(재생 모듈)과 구운 WAV를 나란히 듣습니다 */
+/** 더블클릭으로 열리는 듣기 페이지: 웹 합성(재생 모듈)과 구운 파일을 나란히 듣습니다. 루프 소리는 켜 두고 매개변수를 움직여 봅니다 */
 export function listenHtml(bank, report) {
   const player = readFileSync(PLAYER, "utf8");
-  const rows = Object.keys(report.sounds).map((n) => {
-    const s = report.sounds[n], m = s.measures;
-    return `<tr><td class="n">${n}</td><td><button data-web="${n}">웹 합성</button> <button data-wav="${s.file}">구운 파일</button></td><td>${m.seconds}초 · 피크 ${m.peakDb} dB · 중심 ${m.centroidHz} Hz</td><td class="${!s.ok ? "bad" : s.problems.length ? "warn" : "ok"}">${s.problems.length ? s.problems.map((p) => p.msg).join("<br>") : "검사 통과"}</td></tr>`;
+  const bySound = {};
+  for (const [key, o] of Object.entries(report.sounds)) (bySound[o.sound] ??= []).push([key, o]);
+  const rows = Object.entries(bySound).map(([n, outs]) => {
+    const sound = bank.sounds[n], loop = sound.loop === true;
+    const sliders = Object.entries(sound.params || {}).map(([k, p]) => `<label>${k} <input type="range" data-sound="${n}" data-param="${k}" min="${p.min}" max="${p.max}" step="${(p.max - p.min) / 200}" value="${p.value}"> <span>${p.value}</span></label>`).join(" ");
+    const web = loop ? `<button data-voice="${n}">웹 합성 켜기</button>` : `<button data-web="${n}">웹 합성</button>`;
+    const baked = outs.map(([key, o]) => `<button data-wav="${o.file}" ${loop ? "data-loop=1" : ""}>구운 파일${outs.length > 1 ? " " + key.slice(n.length + 1) : ""}</button>`).join(" ");
+    const info = outs.map(([key, o]) => { const m = o.measures; return `<div class="${!o.ok ? "bad" : o.problems.length ? "warn" : "ok"}">${outs.length > 1 ? key + ": " : ""}${m.seconds}초 · 피크 ${m.peakDb} dB · 중심 ${m.centroidHz} Hz · ${o.problems.length ? o.problems.map((p) => p.msg).join(" / ") : "검사 통과"}</div>`; }).join("");
+    return `<tr><td class="n">${n}${loop ? "<br><small>루프</small>" : ""}</td><td>${web} ${baked}${sliders ? "<div class=p>" + sliders + "</div>" : ""}</td><td>${info}</td></tr>`;
   }).join("\n");
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><title>${bank.title} — 효과음 듣기</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;background:#14161c;color:#dde;margin:24px}table{border-collapse:collapse}td{padding:6px 12px;border-bottom:1px solid #2a2e3a;vertical-align:top}
-.n{font-weight:600}button{font:inherit;padding:4px 10px;border-radius:6px;border:1px solid #556;background:#232733;color:#dde;cursor:pointer}button:hover{background:#2f3545}.ok{color:#8d8}.warn{color:#fc6}.bad{color:#f88}img{max-width:100%;margin-top:16px}</style></head>
+.n{font-weight:600}small{color:#99a;font-weight:400}button{font:inherit;padding:4px 10px;border-radius:6px;border:1px solid #556;background:#232733;color:#dde;cursor:pointer}button:hover{background:#2f3545}button.on{background:#2d5a3a;border-color:#6c6}
+.p{margin-top:6px}.p label{margin-right:14px;white-space:nowrap}.ok{color:#8d8}.warn{color:#fc6}.bad{color:#f88}img{max-width:100%;margin-top:16px}</style></head>
 <body><h1>${bank.title} 효과음</h1>
-<p>"웹 합성"은 레시피를 브라우저가 바로 합성한 소리(게임에 넣는 재생 모듈과 같음)이고, "구운 파일"은 WAV입니다. 두 소리가 같게 들리는지 들어 보세요.</p>
+<p>"웹 합성"은 레시피를 브라우저가 바로 합성한 소리(게임에 넣는 재생 모듈과 같음)이고, "구운 파일"은 WAV입니다. 두 소리가 같게 들리는지 들어 보세요. 루프 소리는 켜 둔 채로 막대를 움직이면 소리가 따라 바뀝니다.</p>
 <table>${rows}</table>
 <img src="overview.png" alt="파형과 스펙트로그램">
 <script type="module">
 ${player.replace(/<\/script/g, "<\\/script")}
 const bank = ${JSON.stringify(bank).replace(/</g, "\\u003c")};
 let ctx = null, sfx = null;
+const voices = {}, files = {}, values = {};
+const ready = () => { if (!ctx) { ctx = new AudioContext(); sfx = createSfx(ctx, bank); } ctx.resume(); };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.web) { if (!ctx) { ctx = new AudioContext(); sfx = createSfx(ctx, bank); } ctx.resume(); sfx.play(b.dataset.web); }
-  else if (b.dataset.wav) new Audio(b.dataset.wav).play();
+  if (b.dataset.web) { ready(); sfx.play(b.dataset.web, { params: values[b.dataset.web] }); }
+  else if (b.dataset.voice) {
+    ready();
+    const n = b.dataset.voice;
+    if (voices[n]) { voices[n].stop(); delete voices[n]; b.classList.remove("on"); b.textContent = "웹 합성 켜기"; }
+    else { voices[n] = sfx.voice(n, { params: values[n] }); b.classList.add("on"); b.textContent = "웹 합성 끄기"; }
+  } else if (b.dataset.loop) {
+    const f = b.dataset.wav;
+    if (files[f]) { files[f].stop(); delete files[f]; b.classList.remove("on"); return; }
+    ready();
+    fetch(f).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).then((buf) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(ctx.destination); s.start(); files[f] = s; b.classList.add("on"); })
+      .catch(() => { const a = new Audio(f); a.loop = true; a.play(); files[f] = { stop: () => a.pause() }; b.classList.add("on"); });
+  } else if (b.dataset.wav) new Audio(b.dataset.wav).play();
+});
+document.addEventListener("input", (e) => {
+  const i = e.target; if (!i.dataset.param) return;
+  (values[i.dataset.sound] ??= {})[i.dataset.param] = +i.value;
+  i.nextElementSibling.textContent = (+i.value).toFixed(2);
+  voices[i.dataset.sound]?.set(values[i.dataset.sound]);
 });
 </script></body></html>
 `;
 }
 
+/** 구울 것 목록: 소리마다 기본 하나, bake가 있으면 그 매개변수 값마다 하나 */
+export function outputsOf(bank, names, given = {}) {
+  const out = [];
+  for (const n of names) {
+    const sound = bank.sounds[n], mine = Object.fromEntries(Object.entries(given || {}).filter(([k]) => sound.params?.[k]));
+    if (sound.bake) for (const b of sound.bake) out.push({ key: `${n}_${b.name}`, sound: n, params: { ...mine, ...(b.params || {}) } });
+    else out.push({ key: n, sound: n, params: mine });
+  }
+  return out;
+}
+
 /**
- * @param opts { name, only: string[], ogg, picture, previous(앞 회차 report), onProgress }
+ * @param opts { name, only: string[], params(매개변수 값), ogg, picture, previous(앞 회차 report), onProgress }
  * @returns report
  */
 export function makeSfx(json, outDir, opts = {}) {
@@ -81,8 +118,12 @@ export function makeSfx(json, outDir, opts = {}) {
   prog(0.02, "레시피를 읽는 중입니다");
   const { bank, errors } = readBank(json);
   const name = String(opts.name || json?.title || "sfx").replace(/[^A-Za-z0-9_-]+/g, "_").toLowerCase();
+  if (bank && opts.params) {
+    const all = Object.assign({}, ...Object.values(bank.sounds).map((x) => x.params || {}));
+    checkParamValues(opts.params, all, "params", errors);
+  }
   const top = [{ id: "format", ok: !errors.length, level: errors.length ? "error" : "pass", msg: errors.length ? `레시피 오류 ${errors.length}개: ${errors.slice(0, 6).join(" / ")}` : "레시피를 읽었습니다", value: errors.length, limit: 0 }];
-  if (!bank) {
+  if (!bank || errors.length) {
     const report = { ok: false, name, summary: summarize(top), items: top, errors, sounds: {}, files: ["report.json"] };
     write("report.json", JSON.stringify(report, null, 2));
     return report;
@@ -91,32 +132,41 @@ export function makeSfx(json, outDir, opts = {}) {
   const missing = (opts.only || []).filter((n) => !bank.sounds[n]);
   if (missing.length) throw bad(`only에 없는 소리 이름이 있습니다: ${missing.join(", ")} (있는 소리: ${Object.keys(bank.sounds).join(", ")})`);
   write(`${name}.sfx.json`, JSON.stringify(bank, null, 2) + "\n");
-  const sounds = {}, tiles = [];
+  const sounds = {}, tiles = [], loops = [];
   const ff = opts.ogg !== false ? ffmpegPath() : null;
   if (opts.ogg !== false && !ff) top.push({ id: "ogg", ok: false, level: "warn", msg: "ffmpeg를 찾지 못해 OGG를 만들지 않았습니다 (FFMPEG 환경 변수로 경로를 알려 주세요)" });
-  names.forEach((n, i) => {
-    prog(0.05 + (0.8 * i) / names.length, `${n} 소리를 굽는 중입니다`);
+  const outs = outputsOf(bank, names, opts.params);
+  outs.forEach((o, i) => {
+    const n = o.key;
+    prog(0.05 + (0.8 * i) / outs.length, `${n} 소리를 굽는 중입니다`);
     const t0 = performance.now();
-    const pcm = renderSound(bank, n);
+    const pcm = renderSound(bank, o.sound, o.params);
     const renderMs = Math.round(performance.now() - t0);
     const m = measure(pcm), items = checkSound(pcm, m);
     const wav = encodeWav(pcm.L, pcm.R, pcm.sr, pcm.loop);
     write(`${n}.wav`, wav);
     if (ff) {
-      const r = spawnSync(ff, ["-y", "-loglevel", "error", "-i", path.join(outDir, `${n}.wav`), "-c:a", "libvorbis", "-q:a", "6", path.join(outDir, `${n}.ogg`)]);
+      const meta = pcm.loop ? ["-metadata", `LOOPSTART=${pcm.loop.start}`, "-metadata", `LOOPLENGTH=${pcm.loop.end - pcm.loop.start}`] : [];
+      const r = spawnSync(ff, ["-y", "-loglevel", "error", "-i", path.join(outDir, `${n}.wav`), "-c:a", "libvorbis", "-q:a", "6", ...meta, path.join(outDir, `${n}.ogg`)]);
       if (r.status === 0) files.push(`${n}.ogg`);
       else items.push({ id: "ogg", ok: false, level: "warn", msg: `OGG 변환 실패: ${String(r.stderr).slice(0, 200)}` });
     }
     const sum = summarize(items);
     const prev = opts.previous?.sounds?.[n];
     const changed = prev ? diffMeasures(prev.measures, m) : null;
-    sounds[n] = { ok: sum.ok, file: `${n}.wav`, wavSha256: sha(wav), layers: bank.sounds[n].layers.length, renderMs, measures: m, problems: items.filter((x) => x.level !== "pass"), items,
+    const declared = Object.keys(bank.sounds[o.sound].params || {}).length > 0;
+    sounds[n] = { ok: sum.ok, sound: o.sound, file: `${n}.wav`, wavSha256: sha(wav), layers: bank.sounds[o.sound].layers.length, renderMs,
+      ...(declared ? { params: pcm.params } : {}), ...(pcm.loop ? { loop: true, grid: pcm.grid } : {}),
+      measures: m, problems: items.filter((x) => x.level !== "pass"), items,
       ...(prev ? { changed: prev.wavSha256 === sha(wav) ? "앞 회차와 같은 소리입니다" : changed } : {}) };
+    if (pcm.loop) loops.push({ name: n, sound: o.sound, file: `${n}.wav`, ...(files.includes(`${n}.ogg`) ? { ogg: `${n}.ogg` } : {}), sampleRate: pcm.sr, frames: pcm.L.length, seconds: +(pcm.L.length / pcm.sr).toFixed(4), params: pcm.params,
+      oscillators: pcm.grid.filter((g) => g.what === "freq").map((g) => ({ layer: g.layer, hz: g.hz })), note: "처음부터 끝까지가 한 바퀴입니다. 음높이를 바꾸려면 재생 속도를 바꾸고(속도 2배 = 한 옥타브 위), 매개변수 값이 다른 루프끼리는 겹쳐 섞습니다." });
     tiles.push({ name: n, pcm, measures: m, ok: sum.ok });
   });
-  const all = [...top, ...Object.values(sounds).flatMap((s) => s.items)];
+  const all = [...top, ...Object.values(sounds).flatMap((x) => x.items)];
   const report = { ok: summarize(all).ok, name, title: bank.title, format: bank.format, seed: bank.seed, sampleRate: 44100, summary: summarize(all), items: top, sounds, files: [] };
   prog(0.9, "그림과 듣기 페이지를 만드는 중입니다");
+  if (loops.length) write("loops.json", JSON.stringify({ format: 1, title: bank.title, loops }, null, 2) + "\n");
   if (opts.picture !== false) write("overview.png", sfxPicture(tiles));
   write("tunesmith-sfx.js", readFileSync(PLAYER));
   write("listen.html", listenHtml(bank, report));
@@ -132,7 +182,7 @@ export function sfxBrief(report) {
     ok: report.ok, summary: report.summary, ...(report.errors ? { errors: report.errors } : {}),
     sounds: Object.fromEntries(Object.entries(report.sounds).map(([n, s]) => {
       const m = s.measures;
-      return [n, { ok: s.ok, seconds: m.seconds, peakDb: m.peakDb, rmsDb: m.rmsDb, lufs: m.lufs, centroidHz: m.centroidHz, rolloffHz: m.rolloffHz, bands: m.bands, tonal: m.tonal,
+      return [n, { ok: s.ok, ...(s.loop ? { loop: true, grid: s.grid } : {}), ...(s.params ? { params: s.params } : {}), seconds: m.seconds, peakDb: m.peakDb, rmsDb: m.rmsDb, lufs: m.lufs, centroidHz: m.centroidHz, rolloffHz: m.rolloffHz, bands: m.bands, tonal: m.tonal,
         pitchHz: [m.pitchStartHz, m.pitchEndHz], onsetMs: m.onsetMs, attackMs: m.attackMs, decayMs: m.decayMs, envelopeDb: m.envelopeDb,
         ...(s.problems.length ? { problems: s.problems.map((p) => `${p.id}(${p.level}): ${p.msg}`) } : {}), ...(s.changed ? { changed: s.changed } : {}), sha: s.wavSha256.slice(0, 16) }];
     })),
@@ -165,19 +215,24 @@ export async function checkSfxDir(dir, opts = {}) {
   const items = [{ id: "format", ok: !errors.length, level: errors.length ? "error" : "pass", msg: errors.length ? `레시피 오류: ${errors.slice(0, 6).join(" / ")}` : "레시피를 읽었습니다" }];
   const sounds = {};
   if (bank) {
-    const names = Object.keys(bank.sounds).filter((n) => existsSync(path.join(dir, `${n}.wav`)));
+    // 어떤 파일이 어떤 소리·매개변수인지는 report.json에서 읽고, 없으면 레시피의 기본 목록을 씁니다
+    let outs = outputsOf(bank, Object.keys(bank.sounds));
+    try { const rep = JSON.parse(readFileSync(path.join(dir, "report.json"), "utf8")); outs = Object.entries(rep.sounds).filter(([, o]) => bank.sounds[o.sound]).map(([key, o]) => ({ key, sound: o.sound, params: o.params || {} })); } catch { /* 보고가 없으면 기본 목록 */ }
+    outs = outs.filter((o) => existsSync(path.join(dir, `${o.key}.wav`)));
     let web = null;
     if (opts.web) {
       prog(0.1, "브라우저에서 합성하는 중입니다");
       const { renderInBrowser } = await import("./sfxweb.js");
-      web = await renderInBrowser(bank, names);
+      web = await renderInBrowser(bank, outs);
     }
-    names.forEach((n, i) => {
-      prog(0.3 + (0.6 * i) / names.length, `${n} 소리를 검사하는 중입니다`);
+    outs.forEach((o, i) => {
+      const n = o.key;
+      prog(0.3 + (0.6 * i) / outs.length, `${n} 소리를 검사하는 중입니다`);
       const bytes = readFileSync(path.join(dir, `${n}.wav`));
       const pcm = decodeWav(bytes);
+      const fresh = renderSound(bank, o.sound, o.params);
+      if (pcm.loop && fresh.loop) pcm.settle = fresh.settle;
       const m = measure(pcm), list = checkSound(pcm, m);
-      const fresh = renderSound(bank, n);
       const again = sha(encodeWav(fresh.L, fresh.R, fresh.sr, fresh.loop));
       const same = again === sha(bytes);
       list.push({ id: "repro", ok: same, level: same ? "pass" : "error", msg: same ? "같은 레시피로 다시 구우니 WAV 해시가 같습니다" : "다시 구운 WAV 해시가 다릅니다 (WAV나 레시피를 따로 고쳤나요?)", value: again.slice(0, 16), limit: sha(bytes).slice(0, 16) });
@@ -190,7 +245,7 @@ export async function checkSfxDir(dir, opts = {}) {
       sounds[n] = { ok: summarize(list).ok, measures: m, problems: list.filter((x) => x.level !== "pass"), items: list, ...(webCompare ? { web: webCompare } : {}) };
       items.push(...list.map((x) => ({ ...x, id: `${n}.${x.id}` })));
     });
-    if (!names.length) items.push({ id: "files", ok: false, level: "error", msg: "레시피의 소리에 맞는 WAV가 폴더에 하나도 없습니다" });
+    if (!outs.length) items.push({ id: "files", ok: false, level: "error", msg: "레시피의 소리에 맞는 WAV가 폴더에 하나도 없습니다" });
   }
   prog(1, "끝났습니다");
   return { ok: summarize(items).ok, summary: summarize(items), items: items.filter((x) => x.level !== "pass" || !x.id.includes(".")), sounds, dir };

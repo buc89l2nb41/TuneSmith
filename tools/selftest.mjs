@@ -298,6 +298,68 @@ for (const k of ["victory", "defeat"]) {
     t("효과음 웹 재생: 브라우저에서 합성한 소리 = 구운 파일 (8개)", w.ok && Object.values(w.sounds).every((s) => s.web && s.items.find((i) => i.id === "web").ok), `RMS 차이 최대 ${worst} dB`);
   } else console.log("건너뜀  효과음 웹 재생 비교 — Chrome·Edge를 찾지 못했습니다");
   fs.rmSync(tmp, { recursive: true, force: true });
+  // 이어지는 소리: 루프·매개변수·LFO
+  {
+    const { decodeWav } = await import("../src/render/wav.js");
+    const { seamOf } = await import("../src/sfx/measure.js");
+    const loopsJson = JSON.parse(fs.readFileSync("examples/street_loops.sfx.json", "utf8"));
+    const LB = readBank(loopsJson);
+    t("루프 예시 레시피 읽기, 형식 1 파일도 그대로 읽음", LB.errors.length === 0 && readBank({ ...street, format: 1 }).errors.length === 0 && readBank({ ...street, format: 3 }).errors.length === 1);
+    const lerr = (sound) => readBank({ sounds: { s: sound } }).errors.join(" ");
+    const sp = { speed: { min: 0, max: 10, value: 0 } };
+    t("루프 형식: 길이 없는 루프·이어지는 층의 곡선·선언 안 한 매개변수·범위를 벗어나는 식·없는 매개변수로 굽기 → 오류",
+      /루프 길이/.test(lerr({ loop: true, layers: [{ src: "sine", freq: 100 }] })) && /숫자나 매개변수 식만/.test(lerr({ loop: true, seconds: 1, layers: [{ src: "sine", freq: [[0, 100], [1, 200, "lin"]] }] }))
+      && /선언하지 않았습니다/.test(lerr({ loop: true, seconds: 1, layers: [{ src: "sine", freq: { base: 100, plus: { rpm: 1 } } }] }))
+      && /범위/.test(lerr({ loop: true, seconds: 1, params: sp, layers: [{ src: "sine", freq: { base: 100, plus: { speed: 5000 } } }] }))
+      && !lerr({ loop: true, seconds: 1, params: sp, layers: [{ src: "sine", freq: { base: 100, plus: { speed: 5000 }, max: 15000 } }] })
+      && /선언하지 않은/.test(lerr({ loop: true, seconds: 1, params: sp, bake: [{ name: "a", params: { rpm: 1 } }], layers: [{ src: "sine", freq: 100 }] }))
+      && /dur/.test(lerr({ layers: [{ src: "sine", freq: 100 }] })) && /gain에만/.test(lerr({ layers: [{ src: "white", dur: 1, lfo: { to: "freq", rate: 2, depth: 1 } }] })));
+    // 이음매: 두 번째 바퀴 = 세 번째 바퀴, 끝 → 처음 꺾임이 루프 안보다 크지 않음
+    const kinds = [["engine", { speed: 0, throttle: 0 }], ["engine", { speed: 14, throttle: 1 }], ["horn", {}], ["crowd", {}], ["train", {}]];
+    const rs = kinds.map(([n, p]) => renderSound(LB.bank, n, p));
+    const worst = Math.max(...rs.map((r) => r.settle)), cents = Math.max(...rs.flatMap((r) => r.grid.filter((g) => g.what === "freq").map((g) => Math.abs(g.cents))));
+    t("루프 이음매: 한 바퀴 더 돌려도 같은 소리, 검사 통과, 주파수는 격자로 조금만 옮김", worst < 1e-6 && rs.every((r) => r.loop.end === r.L.length && checkSound(r).every((i) => i.level !== "error")) && cents < 10,
+      `차이 최대 ${worst.toExponential(1)}, 옮긴 양 최대 ${cents}센트`);
+    const tone = readBank({ sounds: { s: { loop: true, seconds: 0.5, layers: [{ src: "sine", freq: 101, gain: 0.5 }] } } }).bank;
+    const good = renderSound(tone, "s"), cutN = good.L.length - 37;
+    const cutLoop = { L: good.L.slice(0, cutN), R: good.R.slice(0, cutN), sr: 44100, loop: { start: 0, end: cutN } };
+    const ring = renderSound(readBank({ sounds: { s: { loop: true, seconds: 0.25, layers: [{ src: "white", gain: 4, filters: [{ type: "bandpass", freq: 30, q: 40 }] }] } } }).bank, "s");
+    t("루프 검사: 끝을 37샘플 자름 → seam_step, 필터 울림이 한 바퀴보다 긺 → seam", checkSound(good).every((i) => i.ok || i.id === "quiet") && checkSound(cutLoop).find((i) => i.id === "seam_step").level === "error" && checkSound(ring).find((i) => i.id === "seam").level === "error",
+      `자른 루프 꺾임 ${seamOf(cutLoop).seam.toFixed(4)} (기준 ${seamOf(cutLoop).limit.toFixed(4)}), 울림 차이 ${ring.settle.toExponential(1)}`);
+    // 매개변수: 엔진은 속도를 따라 음이 올라가고, 긁힘은 bright를 따라 밝아짐
+    const eng = [0, 8, 14].map((sp2, i) => measure(renderSound(LB.bank, "engine", { speed: sp2, throttle: [0, 0.3, 1][i] })));
+    const sc = [0, 1].map((b) => measure(renderSound(LB.bank, "scrape", { bright: b })));
+    t("매개변수: 엔진 음높이·크기가 속도·스로틀을 따라감, 긁힘이 밝아짐", Math.abs(eng[1].pitchEndHz - 77.5) < 2 && Math.abs(eng[2].pitchEndHz - 113.5) < 2 && eng[0].centroidHz < eng[1].centroidHz && eng[1].centroidHz < eng[2].centroidHz && eng[0].rmsDb < eng[2].rmsDb && sc[0].centroidHz < sc[1].centroidHz,
+      `엔진 중심 ${eng.map((m) => m.centroidHz).join(" → ")} Hz, 긁힘 중심 ${sc.map((m) => m.centroidHz).join(" → ")} Hz`);
+    // LFO: 이득이 4 Hz로 흔들리면 1/8초 창의 크기가 번갈아 달라짐
+    const wob = renderSound(readBank({ sounds: { s: { loop: true, seconds: 1, layers: [{ src: "sine", freq: 440, gain: 0.4, lfo: { to: "gain", rate: 4, depth: 0.35 } }] } } }).bank, "s");
+    const wr = [0, 1, 2, 3].map((q) => { let e = 0; const n = 44100 / 16; for (let i = 0; i < n; i++) e += wob.L[Math.round(q * n) + i] ** 2; return Math.sqrt(e / n); });
+    t("LFO: 이득 흔들림이 소리 크기에 나타남", wr[0] > wr[2] * 2 && wr[1] > wr[3] * 2 && wob.settle < 1e-6, wr.map((v) => v.toFixed(3)).join(" "));
+    // 내보내기: bake마다 파일, loops.json, WAV에 루프 지점, 매개변수를 줘서 굽기
+    const ld = fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-"));
+    const lrep = makeSfx(loopsJson, ld, { ogg: false });
+    const lj = JSON.parse(fs.readFileSync(path.join(ld, "loops.json"), "utf8"));
+    const wavLoop = decodeWav(fs.readFileSync(path.join(ld, "engine_full.wav"))).loop;
+    t("루프 내보내기: bake마다 파일, loops.json, WAV smpl 루프 지점", lrep.ok && ["engine_idle.wav", "engine_cruise.wav", "engine_full.wav", "horn.wav", "crowd.wav", "train.wav", "scrape.wav", "loops.json"].every((f) => fs.existsSync(path.join(ld, f)))
+      && lj.loops.length === 6 && lj.loops.find((x) => x.name === "engine_full").params.speed === 14 && Math.abs(lj.loops.find((x) => x.name === "engine_full").oscillators[0].hz - 113) < 0.01 && wavLoop.start === 0 && wavLoop.end === 88200 && !lrep.sounds.scrape.loop,
+      `${lrep.files.length}개 파일, 검사 ${lrep.summary.passed}/${lrep.summary.total}`);
+    const bike = makeSfx(loopsJson, fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-")), { ogg: false, picture: false, only: ["horn"], params: { pitch: 620 } });
+    const badP = makeSfx(loopsJson, fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-")), { ogg: false, only: ["horn"], params: { rpm: 3 } });
+    t("매개변수를 줘서 굽기: 경적 620 Hz, 없는 매개변수는 오류", bike.ok && bike.sounds.horn.params.pitch === 620 && Math.abs(bike.sounds.horn.measures.pitchEndHz - 738) < 3 && !badP.ok);
+    const lchk = await checkSfxDir(ld);
+    t("루프 다시 검사: 매개변수까지 같은 해시", lchk.ok && Object.keys(lchk.sounds).length === 7 && lchk.sounds.engine_cruise.items.find((i) => i.id === "repro").ok);
+    if (browserPath()) {
+      const w = await checkSfxDir(ld, { web: true });
+      const diff = Object.values(w.sounds).reduce((m, s) => Math.max(m, s.web.maxSampleDiff), 0);
+      t("루프 웹 재생: 브라우저의 voice({ exact }) = 구운 루프 (7개)", w.ok && Object.values(w.sounds).every((s) => s.items.find((i) => i.id === "web").ok), `샘플 차이 최대 ${diff}`);
+      const { renderVoiceInBrowser } = await import("../src/node/sfxweb.js");
+      const live = await renderVoiceInBrowser(LB.bank, "engine", [{ t: 0, params: { speed: 0, throttle: 0 } }, { t: 1, params: { speed: 14, throttle: 1 } }], 3.5);
+      const seg = (a, b) => measure({ L: live.L.subarray(a * 44100, b * 44100), R: live.R.subarray(a * 44100, b * 44100), sr: 44100 });
+      const before = seg(0, 1), after = seg(1.5, 3.5);
+      t("켜 둔 엔진: set()으로 속도를 올리면 음높이·크기가 따라감", Math.abs(after.pitchEndHz - 113.5) < 3 && before.centroidHz < 120 && after.centroidHz > 200 && Math.abs(after.rmsDb - eng[2].rmsDb) < 1, `중심 ${before.centroidHz} → ${after.centroidHz} Hz, 뒤 구간 ${after.pitchEndHz} Hz · ${after.rmsDb} dB (구운 루프 ${eng[2].rmsDb} dB)`);
+    } else console.log("건너뜀  루프 웹 재생 비교 — Chrome·Edge를 찾지 못했습니다");
+    fs.rmSync(ld, { recursive: true, force: true });
+  }
   // 곡은 계속 사운드폰트 샘플만: 곡 쪽 코드가 합성 엔진을 가져다 쓰지 않습니다
   const songSide = ["src/core", "src/render"].flatMap((d) => fs.readdirSync(d).map((f) => path.join(d, f))).concat(["src/check/check.js", "src/node/make.js", "server/render-worker.mjs"]);
   t("곡 렌더는 효과음 합성 엔진을 쓰지 않음", songSide.every((f) => !/sfx\//.test(fs.readFileSync(f, "utf8"))), `${songSide.length}개 파일`);

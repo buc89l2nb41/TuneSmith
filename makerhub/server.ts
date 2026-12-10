@@ -293,19 +293,23 @@ const SFX_GUIDE = [
   "freq·detune·gain·필터의 freq·q는 숫자이거나 점 목록 [[시각, 값, 종류]]입니다. 시각은 층이 시작한 뒤의 초, 종류는 step(기본)·lin·exp·target(네 번째 값 = 시정수 초). exp는 0을 지나지 못하니 0 대신 0.0001을 씁니다.",
   "예: 떨어지는 음 { src: \"sine\", dur: 0.3, freq: [[0, 90], [0.3, 40, \"exp\"]], gain: [[0, 0.0001], [0.012, 0.5, \"exp\"], [0.3, 0.0001, \"exp\"]] }, 노이즈 한 번 { src: \"white\", dur: 0.35, gain: [[0, 0.6], [0.35, 0.0001, \"exp\"]], filters: [{ type: \"lowpass\", freq: 900, q: 0.7 }] }.",
   "소리 크기는 자동으로 맞추지 않습니다(웹 재생과 파일이 같아야 하므로). 끝은 gain을 0.0001까지 내려 닫습니다.",
+  "이어지는 소리(엔진·경적·배경음): 소리에 loop: true와 seconds(루프 길이)를 주면 이음매 없는 루프로 굽습니다. dur가 없는 층은 루프 내내 이어지고(값은 숫자나 매개변수 식만), dur가 있는 층은 루프마다 한 번씩 납니다. 이어지는 층의 주파수는 루프 길이에 맞는 격자로 조금 옮겨집니다(report의 grid).",
+  "매개변수: 소리에 params: { speed: { min, max, value } }를 선언하고, 값 자리에 { base, plus: { speed: 5.2 }, min?, max? }를 쓰면 base + 5.2 × speed가 됩니다. bake: [{ name, params }]를 주면 그 값마다 파일을 굽습니다(<소리>_<name>.wav, loops.json에 정리).",
+  "흔들림: 층에 lfo: { to: gain·freq·detune, rate(Hz), depth }. 웹에서는 sfx.voice(이름)으로 켜 두고 .set({ speed })로 움직입니다.",
 ].join(" ");
 const sfxShape = {
   file: z.string().optional().describe("레시피 파일(*.sfx.json) 또는 sfx_make가 만든 폴더 경로 (TuneSmith 폴더 기준 또는 절대 경로)"),
   name: z.string().optional().describe("sfx/ 또는 examples/ 의 레시피 이름 (확장자 없이, 예: street)"),
   bank: z.record(z.any()).optional().describe("레시피 JSON을 직접 넘길 때"),
   only: z.array(z.string()).optional().describe("이 소리들만 굽기 (없으면 전부)"),
+  params: z.record(z.number()).optional().describe("매개변수 값 { 이름: 값 }: 이 값으로 굽습니다 (없으면 소리의 기본값, bake가 있는 소리는 bake의 값이 우선)"),
   save: z.string().optional().describe("이 이름으로 sfx/<이름>.sfx.json에 저장"),
   ogg: z.boolean().optional().describe("OGG도 만들기 (없으면 만듦, ffmpeg 필요)"),
   from_job: z.string().optional().describe("앞 회차 작업 번호. 소리마다 잰 값이 어떻게 바뀌었는지(changed)를 돌려줍니다"),
 };
 server.registerTool("sfx_make", {
   title: "합성 효과음 굽기",
-  description: `효과음 레시피(오실레이터·노이즈·필터·이득 곡선)를 소리마다 WAV·OGG로 굽고, 잰 값과 검사(무음·클리핑·끝 잘림·늦은 시작)를 돌려줍니다. 같은 레시피면 같은 WAV 해시가 나옵니다. 결과 폴더: 소리별 파일, 레시피, 웹 재생 모듈(tunesmith-sfx.js: 같은 레시피를 Web Audio로 바로 합성), 듣기 페이지(listen.html), 한 장 그림(overview.png: 소리마다 파형·스펙트로그램), report.json. 소리를 들을 수 없으니 overview.png와 잰 값(길이, 피크·RMS, 주파수 중심 centroidHz, 대역 비율 bands, tonal: 1 = 음·0 = 잡음, 처음·끝 음높이 pitchHz, attackMs·decayMs, envelopeDb 10칸)으로 판단하고, 고쳐서 from_job으로 다시 굽습니다. 소리가 좋은지는 사람이 listen.html로 듣고 판정합니다. ${SFX_GUIDE} 무료(로컬 계산).`,
+  description: `효과음 레시피(오실레이터·노이즈·필터·이득 곡선)를 소리마다 WAV·OGG로 굽고, 잰 값과 검사(무음·클리핑·끝 잘림·늦은 시작)를 돌려줍니다. 같은 레시피면 같은 WAV 해시가 나옵니다. 엔진·경적·배경음처럼 이어지는 소리는 이음매 없는 루프로 굽고, 속도 같은 매개변수에 따라 음높이·필터·크기가 바뀌게 할 수 있습니다. 결과 폴더: 소리별 파일, 레시피, 웹 재생 모듈(tunesmith-sfx.js: 같은 레시피를 Web Audio로 바로 합성), 듣기 페이지(listen.html), 한 장 그림(overview.png: 소리마다 파형·스펙트로그램), report.json, 루프가 있으면 loops.json. 소리를 들을 수 없으니 overview.png와 잰 값(길이, 피크·RMS, 주파수 중심 centroidHz, 대역 비율 bands, tonal: 1 = 음·0 = 잡음, 처음·끝 음높이 pitchHz, attackMs·decayMs, envelopeDb 10칸)으로 판단하고, 고쳐서 from_job으로 다시 굽습니다. 소리가 좋은지는 사람이 listen.html로 듣고 판정합니다. ${SFX_GUIDE} 무료(로컬 계산).`,
   inputSchema: sfxShape,
 }, async (args, extra) => {
   let rep: any;
@@ -320,7 +324,7 @@ server.registerTool("sfx_make", {
       previous = JSON.parse(readFileSync(p, "utf8"));
     }
     if (args.save) { try { saveBank(args.save, json); } catch (e) { fail(e); } }
-    rep = await inWorker(job, { kind: "sfx", bank: json, dir: job.dir, opts: { ogg: args.ogg !== false, only: args.only, previous } });
+    rep = await inWorker(job, { kind: "sfx", bank: json, dir: job.dir, opts: { ogg: args.ogg !== false, only: args.only, params: args.params, previous } });
     return { files: rep.files };
   });
   if (rep) {
@@ -333,7 +337,7 @@ server.registerTool("sfx_make", {
 const sfxCheckShape = { dir: z.string().describe("sfx_make가 만든 폴더 (TuneSmith 폴더 기준 또는 절대 경로)"), web: z.boolean().optional().describe("머리 없는 Chrome·Edge에서 웹 재생 모듈로 합성한 소리와 구운 파일의 잰 값도 비교 (브라우저 필요)") };
 server.registerTool("sfx_check", {
   title: "구운 효과음 검사",
-  description: "sfx_make가 만든 폴더의 WAV를 다시 검사합니다: 소리 검사(무음·클리핑·끝 잘림·늦은 시작), 같은 레시피로 다시 구워 WAV 해시가 같은지, (web) 웹 재생 모듈이 브라우저에서 내는 소리와 구운 파일의 길이·피크·RMS·주파수 중심·포락선이 범위 안인지. 무료.",
+  description: "sfx_make가 만든 폴더의 WAV를 다시 검사합니다: 소리 검사(무음·클리핑·끝 잘림·늦은 시작, 루프는 이음매), 같은 레시피로 다시 구워 WAV 해시가 같은지, (web) 웹 재생 모듈이 브라우저에서 내는 소리와 구운 파일의 길이·피크·RMS·주파수 중심·포락선이 범위 안인지. 무료.",
   inputSchema: sfxCheckShape,
 }, async (args, extra) => {
   let rep: any;

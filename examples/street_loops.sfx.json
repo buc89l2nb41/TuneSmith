@@ -1,0 +1,61 @@
+{
+  "format": 2,
+  "kind": "sfx",
+  "title": "street_loops",
+  "seed": 1,
+  "note": "거리 배달 게임의 이어지는 소리 예시. loop: true인 소리는 이음매 없는 루프로 구워지고, 웹에서는 voice()로 켜 두고 매개변수를 움직입니다.",
+  "sounds": {
+    "engine": {
+      "note": "삼륜차 엔진: 톱니파 + 조금 어긋난 사각파 → 저역통과. 음높이는 속도, 필터와 크기는 스로틀을 따르고, 느린 흔들림(주파수/4)이 '털털' 소리를 냅니다.",
+      "loop": true, "seconds": 2,
+      "params": { "speed": { "min": 0, "max": 16, "value": 0, "note": "m/s" }, "throttle": { "min": 0, "max": 1, "value": 0 } },
+      "bake": [
+        { "name": "idle", "params": { "speed": 0, "throttle": 0 } },
+        { "name": "cruise", "params": { "speed": 8, "throttle": 0.3 } },
+        { "name": "full", "params": { "speed": 14, "throttle": 1 } }
+      ],
+      "layers": [
+        { "src": "sawtooth", "freq": { "base": 34, "plus": { "speed": 5.2, "throttle": 6 } },
+          "gain": { "base": 0.16, "plus": { "throttle": 0.08 } },
+          "filters": [{ "type": "lowpass", "freq": { "base": 380, "plus": { "throttle": 900, "speed": 25 } }, "q": 2 }],
+          "lfo": { "to": "gain", "rate": { "base": 8.5, "plus": { "speed": 1.3, "throttle": 1.5 } }, "depth": { "base": 0.072, "plus": { "throttle": 0.036 } } } },
+        { "src": "square", "freq": { "base": 34.408, "plus": { "speed": 5.2624, "throttle": 6.072 } },
+          "gain": { "base": 0.08, "plus": { "throttle": 0.04 } },
+          "filters": [{ "type": "lowpass", "freq": { "base": 380, "plus": { "throttle": 900, "speed": 25 } }, "q": 2 }],
+          "lfo": { "to": "gain", "rate": { "base": 8.5, "plus": { "speed": 1.3, "throttle": 1.5 } }, "depth": { "base": 0.036, "plus": { "throttle": 0.018 } } } }
+      ]
+    },
+    "horn": {
+      "note": "경적(누르는 동안): 단3도 사각파 둘 → 대역통과. pitch 410은 삼륜차, 620은 오토바이.",
+      "loop": true, "seconds": 1,
+      "params": { "pitch": { "min": 300, "max": 700, "value": 410, "note": "Hz" } },
+      "layers": [
+        { "src": "square", "freq": { "plus": { "pitch": 1 } }, "gain": 0.12, "filters": [{ "type": "bandpass", "freq": 900, "q": 1.2 }] },
+        { "src": "square", "freq": { "plus": { "pitch": 1.19 } }, "gain": 0.12, "filters": [{ "type": "bandpass", "freq": 900, "q": 1.2 }] }
+      ]
+    },
+    "crowd": {
+      "note": "군중 웅성임: 브라운 노이즈 → 420 Hz 대역통과.",
+      "loop": true, "seconds": 8,
+      "layers": [
+        { "src": "brown", "gain": 0.22, "filters": [{ "type": "bandpass", "freq": 420, "q": 0.7 }] }
+      ]
+    },
+    "train": {
+      "note": "기차 지나감: 낮은 럼블(브라운 노이즈 → 110 Hz 저역통과) 위에 바퀴가 이음매를 넘는 딸깍 두 번(dur가 있는 층은 루프마다 다시 납니다). 딸깍은 예시로 더한 것입니다.",
+      "loop": true, "seconds": 1.2,
+      "layers": [
+        { "src": "brown", "gain": 0.9, "filters": [{ "type": "lowpass", "freq": 110, "q": 0.8 }] },
+        { "src": "white", "at": 0.1, "dur": 0.09, "gain": [[0, 0.16], [0.09, 0.0001, "exp"]], "filters": [{ "type": "bandpass", "freq": 1500, "q": 2 }] },
+        { "src": "white", "at": 0.28, "dur": 0.09, "gain": [[0, 0.12], [0.09, 0.0001, "exp"]], "filters": [{ "type": "bandpass", "freq": 1300, "q": 2 }] }
+      ]
+    },
+    "scrape": {
+      "note": "긁힘(한 번짜리, 칠 때마다 조금 다르게): bright를 0~1에서 무작위로 주면 필터 주파수가 3200~4700 Hz로 바뀝니다.",
+      "params": { "bright": { "min": 0, "max": 1, "value": 0.5 } },
+      "layers": [
+        { "src": "white", "dur": 0.22, "gain": [[0, 0.09], [0.22, 0.0001, "exp"]], "filters": [{ "type": "lowpass", "freq": { "base": 3200, "plus": { "bright": 1500 } }, "q": 0.7 }] }
+      ]
+    }
+  }
+}

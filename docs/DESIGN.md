@@ -178,15 +178,15 @@
 - 에디터의 소리 단추(곡 고르기 옆): 받은 묶음과 라이선스·만든 사람·출처를 보고, 지우거나, 인도 악기를 받습니다(`tools/get-banks.mjs --only india`).
 - 확인(2026-12-09, i7-8086K · Windows 10): VCSL 오카리나 10개 파일(9.2MB) 받아 묶기 약 2.4초. 부탁하기에 "얼후로 쓸쓸한 저녁 강가 곡"을 부탁 → Claude가 SFZ Instruments의 CC0 얼후 샘플(GitHub)을 찾아 `sound_add`로 넣고 곡을 써서 저장(`songs/evening_river`, 검사 17/17).
 
-## 합성 효과음 (src/sfx, sfx 형식 1)
-짧은 효과음은 사운드폰트가 아니라 레시피(오실레이터·노이즈·필터·이득 곡선)로 합성합니다. 곡과는 따로 도는 길이고, 곡 렌더는 이 합성 엔진을 쓰지 않습니다(`npm test`가 확인). 곡의 악기 소리는 계속 사운드폰트 샘플만 씁니다.
+## 합성 효과음 (src/sfx, sfx 형식 2)
+효과음(한 번짜리와 이어지는 루프)은 사운드폰트가 아니라 레시피(오실레이터·노이즈·필터·이득 곡선)로 합성합니다. 곡과는 따로 도는 길이고, 곡 렌더는 이 합성 엔진을 쓰지 않습니다(`npm test`가 확인). 곡의 악기 소리는 계속 사운드폰트 샘플만 씁니다.
 
 만드는 흐름: 레시피를 쓴다 → `sfx_make`로 굽는다 → 그림과 잰 값을 본다 → 고쳐서 `from_job`으로 다시 굽는다 → 사람이 `listen.html`로 듣는다.
 
 ### 레시피 (`*.sfx.json`)
 한 파일이 소리 묶음입니다. `sfx/`(내 것), `examples/`(예시)에 둡니다.
 ```json
-{ "format": 1, "kind": "sfx", "title": "street", "seed": 1,
+{ "format": 2, "kind": "sfx", "title": "street", "seed": 1,
   "sounds": {
     "crash": { "layers": [
       { "src": "white", "dur": 0.35, "gain": [[0, 0.6], [0.35, 0.0001, "exp"]], "filters": [{ "type": "lowpass", "freq": 900, "q": 0.7 }] },
@@ -194,18 +194,36 @@
 ```
 | 칸 | 뜻 |
 | --- | --- |
-| `sounds.<이름>` | `layers`(1~32개), `gain`(소리 전체 이득, 없으면 1), `seconds`(없으면 층이 끝나는 시각), `note`(설명) |
+| `sounds.<이름>` | `layers`(1~32개), `gain`(소리 전체 이득, 없으면 1), `seconds`(없으면 층이 끝나는 시각), `note`(설명), 그리고 아래 "이어지는 소리"의 `loop`, `params`, `bake` |
 | `src` | 오실레이터 `sine` `triangle` `square` `sawtooth`, 시드 노이즈 `white` `pink` `brown` |
 | `at`, `dur` | 시작 시각과 길이(초) |
 | `freq`, `detune` | 오실레이터 주파수(Hz)와 센트 |
 | `gain` | 층 이득(포락선) |
 | `filters` | `[{ type, freq, q }]` 4개까지. `lowpass` `highpass` `bandpass` `notch`. `q`는 Web Audio와 같습니다(저역·고역통과는 dB, 대역통과·노치는 Q) |
 | `pan` | -1(왼쪽)~1(오른쪽). 0이면 좌우 같은 크기 |
+| `lfo` | `{ to, rate, depth }` 느린 흔들림. `to`는 `gain`(이득에 ±depth), `freq`(Hz), `detune`(센트). `rate`는 Hz |
 
 - **값은 숫자이거나 점 목록** `[[시각, 값, 종류, 시정수]]`입니다. 시각은 층이 시작한 뒤의 초이고, 종류는 `step`(기본), `lin`, `exp`, `target`입니다. Web Audio의 `setValueAtTime`, `linearRampToValueAtTime`, `exponentialRampToValueAtTime`, `setTargetAtTime`과 1:1입니다. `exp`는 0을 지나지 못하므로 0 대신 0.0001을 씁니다.
 - 소리 크기는 자동으로 맞추지 않습니다. 웹 재생과 파일이 같은 소리여야 하기 때문입니다.
 - 노이즈 시드는 `seed` + 소리 이름 + 층 번호입니다. 시드를 바꾸면 노이즈가 든 소리만 달라집니다.
 - 한 번짜리는 0.02~10초, 소리 64개·층 32개·점 64개까지입니다. 모르는 칸은 오류입니다(오타를 잡으려고).
+- 형식 1 파일(루프·매개변수·LFO가 없는 것)은 그대로 읽습니다.
+
+### 이어지는 소리: 루프와 매개변수 (형식 2)
+엔진·경적·군중처럼 켜 두는 소리입니다. 예시는 `examples/street_loops.sfx.json`.
+```json
+"engine": { "loop": true, "seconds": 2,
+  "params": { "speed": { "min": 0, "max": 16, "value": 0 }, "throttle": { "min": 0, "max": 1, "value": 0 } },
+  "bake": [{ "name": "idle", "params": { "speed": 0, "throttle": 0 } }, { "name": "full", "params": { "speed": 14, "throttle": 1 } }],
+  "layers": [{ "src": "sawtooth", "freq": { "base": 34, "plus": { "speed": 5.2, "throttle": 6 } }, "gain": 0.16,
+    "lfo": { "to": "gain", "rate": 8.5, "depth": 0.07 } }] }
+```
+- `loop: true`면 `seconds`(0.25~60초)가 꼭 있어야 하고, 그 길이가 한 바퀴입니다.
+- `dur`가 없는 층은 **이어지는 층**입니다(바퀴 내내 남). 이어지는 층의 값은 숫자나 매개변수 식만 됩니다(점 목록은 안 됨). `dur`가 있는 층은 바퀴마다 `at`에서 다시 납니다(기차 바퀴의 딸깍 같은 것).
+- **매개변수**는 `params`에 이름마다 `{ min, max, value, note }`로 선언합니다(8개까지). 값 자리에 **식** `{ base, plus: { 이름: 계수 }, min, max }`를 쓰면 `base + Σ 계수 × 매개변수`가 됩니다. 식이 낼 수 있는 값의 범위가 그 칸의 범위를 벗어나면 레시피 오류입니다. 한 번짜리 소리에도 쓸 수 있습니다(칠 때마다 조금 다르게).
+- `bake`는 파일로 구울 매개변수 조합입니다(12개까지). 조합마다 `<소리>_<name>` 파일이 나옵니다. 없으면 `value` 값으로 하나만 굽습니다.
+- **이음매를 맞추는 법:** 구울 때 이어지는 층의 오실레이터·LFO 주파수를 "한 바퀴에 정수 번 도는" 값으로 옮깁니다(`round(f × 초) / 초`). 옮긴 양은 `report.json`의 `grid`에 센트로 적습니다. 노이즈는 한 바퀴 길이로 만들어 돌립니다. 세 바퀴를 굽고 두 번째 바퀴를 씁니다(필터가 자리 잡은 뒤).
+- 웹에서 켜 둔 소리(`voice`)는 격자로 옮기지 않은 원래 주파수로 납니다(파일이 아니라 이음매가 없으므로). 비교할 때만 `exact`로 격자 값을 씁니다.
 
 ### 굽기 (src/sfx/synth.js)
 44.1 kHz 순수 JS입니다. Web Audio와 같은 뜻으로 계산합니다.
@@ -238,29 +256,37 @@
 | quiet | 주의 | 샘플 피크 ≥ -20 dBFS |
 | lead_in | 주의 | 소리 시작까지 ≤ 20ms |
 | dc | 주의 | DC 치우침 ≤ ±0.01 |
+| seam_step | 실패 | (루프) 끝 → 처음에서 파형이 꺾이는 정도(2차 차분)가 루프 안에서 가장 크게 꺾이는 곳의 2배 이하. 루프는 cut_end·lead_in을 보지 않습니다 |
+| seam | 실패 | (루프) 한 바퀴 더 돌린 소리와의 최대 차이 ≤ 1e-4. 넘으면 필터 울림이나 층의 꼬리가 한 바퀴보다 깁니다 |
 | repro | 실패 | (`sfx_check`) 같은 레시피로 다시 구운 WAV 해시가 같음 |
 | web | 실패 | (`sfx_check {web}`) 웹 합성과 구운 파일: 길이 ±0.001초, 피크 ±0.5 dB, RMS ±0.3 dB, 주파수 중심 ±3%, 10ms 포락선 상관 ≥ 0.995 |
 
 ### 웹 재생 모듈 (src/sfx/player.js → 결과 폴더 `tunesmith-sfx.js`)
-같은 레시피를 Web Audio 노드로 바로 합성합니다. 의존하는 것이 없는 ES 모듈 하나(6 KB)이고 소리 파일이 필요 없습니다.
+같은 레시피를 Web Audio 노드로 바로 합성합니다. 의존하는 것이 없는 ES 모듈 하나(11 KB)이고 소리 파일이 필요 없습니다.
 ```js
 import { createSfx } from "./tunesmith-sfx.js";
 const sfx = createSfx(audioContext, bank);      // bank = *.sfx.json 내용
 sfx.play("coin");
 sfx.play("crash", { to: someGainNode, delay: 0.1, gain: 0.5 });
+sfx.play("scrape", { params: { bright: Math.random() } });   // 한 번짜리에 매개변수
+const engine = sfx.voice("engine", { params: { speed: 0, throttle: 0 } });   // 켜 두는 소리
+engine.set({ speed: 9, throttle: 0.6 });   // 0.05초 시정수로 따라감. set(p, 시정수)
+engine.stop();                              // 0.05초에 걸쳐 끔. stop(초)
 ```
 - **약속:** 구운 파일끼리는 해시가 같습니다. 웹 재생은 비트가 아니라 잰 값이 같습니다(브라우저마다 오실레이터·필터 구현이 다를 수 있어서).
 - **확인:** `sfx_check {web: true}`가 머리 없는 Chrome·Edge의 `OfflineAudioContext`에서 이 모듈을 돌려 구운 PCM과 비교합니다(src/node/sfxweb.js). 굽는 쪽이 이 파일의 난수·노이즈·기본값을 가져다 쓰므로 레시피 해석은 하나입니다.
 - 잰 결과(2026-12-10, i7-8086K · Windows 10 · Chrome): 예시 8개 모두 피크 차이 0.02 dB 이하, RMS 차이 0 dB, 포락선 상관 1. 노이즈만 있는 층은 샘플까지 같고, 오실레이터는 샘플 차이 0.0007 이하(2.5 kHz가 넘는 긴 음은 위상이 조금씩 밀려 0.05까지).
+- 루프 잰 결과(같은 날·같은 PC): 구운 루프 7개 모두 한 바퀴 더 돌린 소리와의 차이 6.0e-8 이하, 격자로 옮긴 양은 오실레이터 최대 4.62센트. 브라우저의 `voice({ exact })`와 구운 루프의 샘플 차이 0.00034 이하. 켜 둔 엔진에 `set()`으로 속도를 올리면 가장 센 주파수가 34 → 113.4 Hz로 따라가고 RMS는 구운 `engine_full`과 0.24 dB 차이였습니다.
 - 알아 둘 것: Chrome은 렌더 블록(128샘플) 가운데에서 시작하는 소리의 첫 블록을 `setValueAtTime` 값이 아니라 기본값(주파수 440 Hz)으로 계산했습니다. 그래서 모듈은 처음 값을 `param.value`에도 넣습니다.
 
 ### 내보내기 파일 (sfx_make)
 | 파일 | 내용 |
 | --- | --- |
-| `<소리>.wav`, `<소리>.ogg` | 16비트 44.1 kHz 스테레오, OGG는 Vorbis q6 |
+| `<소리>.wav`, `<소리>.ogg` | 16비트 44.1 kHz 스테레오, OGG는 Vorbis q6. 루프는 `<소리>_<bake 이름>`이고 WAV에 `smpl` 루프 지점, OGG에 `LOOPSTART`·`LOOPLENGTH`가 들어갑니다 |
+| `loops.json` | (루프가 있을 때) 루프마다 파일·프레임 수·매개변수 값·오실레이터 주파수. 파일로 쓰는 게임은 처음부터 끝까지를 그대로 돌리면 됩니다 |
 | `<묶음>.sfx.json` | 구운 레시피 |
 | `tunesmith-sfx.js` | 웹 재생 모듈 |
-| `listen.html` | 더블클릭으로 여는 듣기 페이지: 소리마다 "웹 합성"과 "구운 파일" 단추 |
+| `listen.html` | 더블클릭으로 여는 듣기 페이지: 소리마다 "웹 합성"과 "구운 파일" 단추. 루프는 켜기/끄기이고 매개변수마다 막대가 있습니다 |
 | `overview.png`, `report.json` | 그림, 소리별 잰 값·검사·해시 |
 
 ## MCP 도구 (makerhub/server.ts, 모두 무료)

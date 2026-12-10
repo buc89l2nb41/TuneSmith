@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "tunesmith",
   "name": "TuneSmith",
-  "summary": "실제 악기 샘플(사운드폰트)로 게임 음악을 만듭니다. 분위기로 곡 초안을 쓰고(song_sketch), 고쳐 저장하고(song_save), 연주해 끊김 없는 루프 WAV·OGG·스템·MIDI·박자 정보로 내보내고(song_make), 검사합니다(song_check). 상황별 변주와 징글도 만듭니다(song_variant). 같은 곡 설계면 같은 WAV가 나옵니다. 효과음은 레시피(오실레이터·노이즈·필터·이득 곡선)로 합성해 굽고 잰 값·그림·검사를 돌려주며(sfx_make, sfx_check), 같은 레시피를 웹에서 바로 합성하는 재생 모듈도 함께 냅니다.",
+  "summary": "실제 악기 샘플(사운드폰트)로 게임 음악을 만듭니다. 분위기로 곡 초안을 쓰고(song_sketch), 고쳐 저장하고(song_save), 연주해 끊김 없는 루프 WAV·OGG·스템·MIDI·박자 정보로 내보내고(song_make), 검사합니다(song_check). 상황별 변주와 징글도 만듭니다(song_variant). 같은 곡 설계면 같은 WAV가 나옵니다. 효과음은 레시피(오실레이터·노이즈·필터·이득 곡선)로 합성해 굽고 잰 값·그림·검사를 돌려주며(sfx_make, sfx_check), 같은 레시피를 웹에서 바로 합성하는 재생 모듈도 함께 냅니다. 엔진·경적·배경음 같은 이어지는 소리는 이음매 없는 루프로 굽고 속도 같은 매개변수로 음높이·필터를 움직입니다.",
   "requires": { "node": ">=22.18" },
   "install": {
     "check": ["node_modules/@modelcontextprotocol/sdk", "node_modules/spessasynth_core", "banks/musescore/MuseScore_General.sf2"],
@@ -14,7 +14,7 @@
     "inputs": ["json"],
     "outputs": ["wav", "ogg", "mid", "json", "png", "js", "html"],
     "outputDir": "outputs/makerhub",
-    "import": ["*.wav", "*.ogg", "*.mid", "*.loop.json", "*.beats.json", "*.song.json", "stems/*", "*.sfx.json", "tunesmith-sfx.js"]
+    "import": ["*.wav", "*.ogg", "*.mid", "*.loop.json", "*.beats.json", "*.song.json", "stems/*", "*.sfx.json", "tunesmith-sfx.js", "loops.json"]
   },
   "actions": {
     "instrument_list": { "paid": false, "produces": ["json"], "test": { "arguments": {} } },

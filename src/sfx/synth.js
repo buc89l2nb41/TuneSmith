@@ -2,7 +2,7 @@
 // Web Audio와 같은 뜻으로 계산합니다: 자동화 곡선 4가지, 바이쿼드 필터 식(저역·고역통과의 q는 dB), 같은 세기 좌우 놓기.
 // 오실레이터도 브라우저와 같은 대역 제한 파형표 방식이라 웹 재생 모듈이 내는 소리와 크기·모양이 같습니다.
 import { fft } from "./fft.js";
-import { SR, OSC, makeNoise, noiseSeed, points, layerOf, soundSeconds } from "./player.js";
+import { SR, OSC, makeNoise, noiseSeed, points, layerOf, soundSeconds, paramValues, loopHz } from "./player.js";
 
 /** 점 목록을 n샘플 곡선으로. 상수면 숫자를 돌려줍니다. */
 export function sampleCurve(v, n, sr = SR) {
@@ -100,33 +100,59 @@ export function biquad(x, type, freq, q, sr = SR) {
   return x;
 }
 
-/** 층 하나의 모노 신호(이득까지 적용) */
-function renderLayer(l, n, seed) {
+/**
+ * 층 하나의 모노 신호(이득까지 적용) n샘플.
+ * @param period 루프 내내 이어지는 층이면 루프 길이(샘플): 노이즈를 이 길이로 되풀이하고, 주파수는 이미 루프 격자에 맞춰져 있습니다
+ */
+function renderLayer(l, n, seed, period = 0) {
+  const lfo = l.lfo ? (() => { const o = new Float64Array(n); for (let k = 0; k < n; k++) o[k] = l.lfo.depth * Math.sin((2 * Math.PI * l.lfo.rate * k) / SR); return o; })() : null;
+  const plus = (c, to) => { if (!lfo || l.lfo.to !== to) return c; const o = new Float64Array(n); for (let k = 0; k < n; k++) o[k] = valAt(c, k) + lfo[k]; return o; };
   let x;
-  if (OSC.includes(l.src)) x = oscillator(l.src, sampleCurve(l.freq, n), sampleCurve(l.detune, n), n);
-  else x = Float64Array.from(makeNoise(l.src, Math.max(1, Math.round(l.dur * SR)), seed).subarray(0, n));
+  if (OSC.includes(l.src)) x = oscillator(l.src, plus(sampleCurve(l.freq, n), "freq"), plus(sampleCurve(l.detune, n), "detune"), n);
+  else {
+    const nz = makeNoise(l.src, period || Math.max(1, Math.round(l.dur * SR)), seed);
+    x = new Float64Array(n);
+    for (let k = 0; k < n; k++) x[k] = period ? nz[k % period] : nz[k] ?? 0;
+  }
   for (const f of l.filters) biquad(x, f.type, sampleCurve(f.freq, n), sampleCurve(f.q ?? 1, n));
-  const g = sampleCurve(l.gain, n);
+  const g = plus(sampleCurve(l.gain, n), "gain");
   for (let k = 0; k < n; k++) x[k] *= valAt(g, k);
   return x;
 }
 
 /**
  * @param bank readBank()가 돌려준 묶음
- * @returns { L, R, sr, loop: null }
+ * @param given 매개변수 값 { 이름: 값 } (없으면 기본값)
+ * @returns { L, R, sr, loop, params, grid }
+ *   루프 소리: 세 바퀴를 굽고 두 번째를 돌려줍니다. 이어지는 층의 주파수·LFO 빠르기는 1/길이 격자에 맞춥니다(grid에 옮긴 양).
+ *   settle = 두 번째와 세 번째 바퀴의 가장 큰 샘플 차이: 0에 가까우면 두 번째 바퀴가 그대로 되풀이된다는 뜻이라 끝 → 처음이 이어집니다
+ *   (필터 울림이나 층의 꼬리가 한 바퀴보다 길면 커집니다).
  */
-export function renderSound(bank, name) {
+export function renderSound(bank, name, given = {}) {
   const sound = bank.sounds[name];
-  const N = Math.round(soundSeconds(sound) * SR);
-  const L = new Float32Array(N), R = new Float32Array(N);
-  const master = sound.gain ?? 1;
+  const params = paramValues(sound, given);
+  const N = Math.round(soundSeconds(sound) * SR), loop = sound.loop === true;
+  const total = loop ? 3 * N : N;
+  const L = new Float32Array(total), R = new Float32Array(total);
+  const master = sound.gain ?? 1, grid = [];
   sound.layers.forEach((raw, i) => {
-    const l = layerOf(raw);
-    const s = Math.round(l.at * SR), n = Math.min(Math.round(l.dur * SR), N - s);
+    const l = layerOf(raw, params, sound);
+    if (l.whole) {
+      const fit = (f, what) => { const q = loopHz(f, sound.seconds); grid.push({ layer: i, what, asked: +f.toFixed(4), hz: +q.toFixed(4), cents: +(1200 * Math.log2(q / f)).toFixed(2) }); return q; };
+      if (OSC.includes(l.src)) l.freq = fit(l.freq, "freq");
+      if (l.lfo) l.lfo.rate = fit(l.lfo.rate, "lfo");
+    }
+    const s = Math.round(l.at * SR), n = l.whole ? total : Math.min(Math.round(l.dur * SR), loop ? N : N - s);
     if (n <= 0) return;
-    const x = renderLayer(l, n, noiseSeed(bank.seed, name, i));
+    const x = renderLayer(l, n, noiseSeed(bank.seed, name, i), l.whole ? N : 0);
     const gl = l.pan ? Math.cos(((l.pan + 1) * Math.PI) / 4) : 1, gr = l.pan ? Math.sin(((l.pan + 1) * Math.PI) / 4) : 1;
-    for (let k = 0; k < n; k++) { L[s + k] += x[k] * gl * master; R[s + k] += x[k] * gr * master; }
+    for (let pass = 0; pass < (loop && !l.whole ? 3 : 1); pass++) {
+      const o = s + pass * N;
+      for (let k = 0; k < n && o + k < total; k++) { L[o + k] += x[k] * gl * master; R[o + k] += x[k] * gr * master; }
+    }
   });
-  return { L, R, sr: SR, loop: null };
+  if (!loop) return { L, R, sr: SR, loop: null, params, grid };
+  let settle = 0;
+  for (let k = 0; k < N; k++) settle = Math.max(settle, Math.abs(L[2 * N + k] - L[N + k]), Math.abs(R[2 * N + k] - R[N + k]));
+  return { L: L.slice(N, 2 * N), R: R.slice(N, 2 * N), sr: SR, loop: { start: 0, end: N }, params, grid, settle };
 }

@@ -96,7 +96,20 @@ export function measure(pcm) {
 
 function item(list, id, ok, level, msg, value = null, limit = null) { list.push({ id, ok, level: ok ? "pass" : level, msg, value, limit }); }
 
-/** 한 번짜리 효과음 검사 */
+/** 루프 이음매: 끝 → 처음으로 넘어가는 곳의 꺾임(2차 차분)을 루프 안에서 가장 크게 꺾이는 곳과 비교 (사각파처럼 원래 꺾이는 소리는 통과) */
+export function seamOf(pcm) {
+  const n = pcm.L.length;
+  let seam = 0, p999 = 0;
+  for (const x of [pcm.L, pcm.R]) {
+    const d2 = new Float32Array(n);
+    for (let i = 0; i < n; i++) d2[i] = Math.abs(x[i] - 2 * x[(i - 1 + n) % n] + x[(i - 2 + n) % n]);
+    seam = Math.max(seam, d2[0], d2[1]);
+    for (let i = 2; i < n; i++) if (d2[i] > p999) p999 = d2[i];
+  }
+  return { seam, limit: p999 * 2 + 1e-4 };
+}
+
+/** 효과음 검사. 루프(pcm.loop)면 시작·끝 검사 대신 이음매를 봅니다 */
 export function checkSound(pcm, m = measure(pcm)) {
   const items = [];
   const { L, R } = pcm;
@@ -107,6 +120,13 @@ export function checkSound(pcm, m = measure(pcm)) {
   if (m.peakDb !== null && m.peakDb >= -40) {
     item(items, "peak", m.truePeakDb <= -1, "warn", `트루 피크 ${m.truePeakDb} dBTP (기준 -1.0 이하)`, m.truePeakDb, -1);
     item(items, "quiet", m.peakDb >= -20, "warn", `샘플 피크 ${m.peakDb} dBFS (기준 -20 이상, 아니면 다른 소리에 묻힘)`, m.peakDb, -20);
+    if (pcm.loop) {
+      const s = seamOf(pcm);
+      item(items, "seam_step", s.seam <= s.limit, "error", `루프 이음매 꺾임(2차 차분) ${s.seam.toFixed(4)} (기준 ${s.limit.toFixed(4)} 이하: 루프 안에서 가장 크게 꺾이는 곳의 2배)`, +s.seam.toFixed(5), +s.limit.toFixed(5));
+      if (pcm.settle !== undefined) item(items, "seam", pcm.settle <= 1e-4, "error", `루프를 한 바퀴 더 돌린 소리와의 차이 ${pcm.settle.toExponential(2)} (기준 1e-4 이하: 넘으면 필터 울림이나 층의 꼬리가 한 바퀴보다 길어 끝 → 처음이 이어지지 않습니다. 루프를 길게 하거나 꼬리를 줄입니다)`, +pcm.settle.toExponential(2), 1e-4);
+      item(items, "dc", Math.abs(m.dc) <= 0.01, "warn", `DC 치우침 ${m.dc} (기준 ±0.01)`, m.dc, 0.01);
+      return items;
+    }
     item(items, "lead_in", m.onsetMs <= 20, "warn", `소리가 시작되기까지 ${m.onsetMs}ms (기준 20ms 이하: 효과음은 누르자마자 나야 합니다)`, m.onsetMs, 20);
     item(items, "cut_end", m.endPeakDb === null || m.endPeakDb <= -50, "error", `끝 2ms 피크 ${m.endPeakDb ?? "-∞"} dBFS (기준 -50 이하, 아니면 끝이 잘려 "딱" 소리가 남: gain을 끝에서 0.0001까지 내립니다)`, m.endPeakDb, -50);
     item(items, "dc", Math.abs(m.dc) <= 0.01, "warn", `DC 치우침 ${m.dc} (기준 ±0.01)`, m.dc, 0.01);

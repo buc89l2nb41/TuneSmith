@@ -4,17 +4,21 @@
 //   import { createSfx } from "./tunesmith-sfx.js";
 //   const sfx = createSfx(audioContext, bank);          // bank = *.sfx.json 내용
 //   sfx.play("coin");                                    // 한 번짜리
-//   sfx.play("coin", { to: someGainNode, delay: 0.1, gain: 0.5 });
+//   sfx.play("scrape", { to: someGainNode, delay: 0.1, gain: 0.5, params: { bright: Math.random() } });
+//   const engine = sfx.voice("engine", { params: { speed: 0 } });   // 이어지는 소리(loop: true)를 켜 둠
+//   engine.set({ speed: 12, throttle: 1 });              // 매개변수를 따라 음높이·필터·크기가 부드럽게 바뀜
+//   engine.stop();
 //
-// 굽는 쪽(src/sfx/synth.js)이 이 파일의 난수·노이즈·기본값을 가져다 써서, 구운 파일과 같은 레시피 해석을 합니다.
+// 굽는 쪽(src/sfx/synth.js)이 이 파일의 난수·노이즈·기본값·매개변수 계산을 가져다 써서, 구운 파일과 같은 레시피 해석을 합니다.
 // 노이즈는 시드로 만들어 구운 파일과 같은 샘플입니다. 오실레이터 파형표와 필터는 브라우저 구현을 따르므로
 // 구운 파일과 비트 단위로 같지는 않습니다(잰 값이 같은지는 sfx_check {web: true}로 봅니다).
 
-export const SFX_FORMAT = 1;
+export const SFX_FORMAT = 2;
 export const SR = 44100;
 export const OSC = ["sine", "triangle", "square", "sawtooth"];
 export const NOISE = ["white", "pink", "brown"];
 export const FILTERS = ["lowpass", "highpass", "bandpass", "notch"];
+export const LFO_TO = ["gain", "freq", "detune"];
 
 export function hashString(s) {
   let h = 2166136261 >>> 0;
@@ -56,9 +60,36 @@ export function points(v) {
   if (typeof v === "number") return [[0, v, "step", 0]];
   return v.map((p) => [p[0], p[1], p[2] || "step", p[3] || 0]);
 }
-/** 층의 빈 칸을 채운 사본 */
-export function layerOf(l) {
-  return { src: l.src, at: l.at ?? 0, dur: l.dur, freq: l.freq ?? 440, detune: l.detune ?? 0, gain: l.gain ?? 1, filters: l.filters ?? [], pan: l.pan ?? 0 };
+
+// ---- 매개변수: 값 자리에 { base, plus: { 이름: 계수 }, min?, max? } 를 쓰면 base + Σ 계수 × 매개변수 값
+export const isBinding = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+export function bind(v, params) {
+  if (!isBinding(v)) return v;
+  let x = v.base ?? 0;
+  for (const k in v.plus || {}) x += v.plus[k] * (params[k] ?? 0);
+  if (v.min !== undefined) x = Math.max(v.min, x);
+  if (v.max !== undefined) x = Math.min(v.max, x);
+  return x;
+}
+/** 소리가 선언한 매개변수의 값(준 값이 없으면 기본값, 범위 안으로) */
+export function paramValues(sound, given = {}) {
+  const out = {};
+  for (const k in sound.params || {}) { const p = sound.params[k]; out[k] = Math.min(p.max, Math.max(p.min, given?.[k] ?? p.value)); }
+  return out;
+}
+/** 루프 길이에 딱 맞는 주파수(1/길이 격자): 루프 끝과 처음의 위상이 이어집니다 */
+export const loopHz = (f, seconds) => Math.max(1, Math.round(f * seconds)) / seconds;
+
+/** 층의 빈 칸을 채우고 매개변수를 값으로 바꾼 사본. whole: 루프 소리에서 dur가 없는 층(루프 내내 이어짐) */
+export function layerOf(l, params = {}, sound = null) {
+  const whole = !!sound?.loop && l.dur === undefined;
+  return {
+    src: l.src, at: whole ? 0 : l.at ?? 0, dur: whole ? sound.seconds : l.dur, whole,
+    freq: bind(l.freq ?? 440, params), detune: bind(l.detune ?? 0, params), gain: bind(l.gain ?? 1, params),
+    filters: (l.filters ?? []).map((f) => ({ type: f.type, freq: bind(f.freq, params), q: bind(f.q ?? 1, params) })),
+    pan: l.pan ?? 0,
+    lfo: l.lfo ? { to: l.lfo.to, rate: bind(l.lfo.rate, params), depth: bind(l.lfo.depth, params) } : null,
+  };
 }
 export const soundSeconds = (s) => s.seconds ?? Math.max(...s.layers.map((l) => (l.at ?? 0) + l.dur));
 
@@ -94,39 +125,102 @@ export function createSfx(ctx, bank) {
     return noise.get(key);
   }
 
-  /** @param o { to, delay(초), when(ctx 시각), gain } @returns { stop() } */
+  /**
+   * 층 하나의 노드들을 만들어 T에 시작합니다.
+   * @param live 켜 둔 소리(voice)의 이어지는 층이면 { raw, bound, hz }: 매개변수에 묶인 AudioParam을 bound에 모으고, 끝 시각 없이 돕니다
+   * @returns 소스 노드들
+   */
+  function startLayer(name, i, l, T, out, live = null) {
+    const srcs = [];
+    const put = (param, v, raw, map = (x) => x) => {
+      if (!live) { automate(param, v, T); return; }
+      param.value = map(v);
+      if (isBinding(raw)) live.bound.push([param, raw, map]);
+    };
+    let node, osc = null;
+    if (OSC.includes(l.src)) {
+      node = osc = ctx.createOscillator(); node.type = l.src;
+      put(node.frequency, l.freq, live?.raw.freq, live?.hz); put(node.detune, l.detune, live?.raw.detune);
+    } else {
+      node = ctx.createBufferSource(); node.buffer = noiseBuffer(name, i, l.src, l.dur);
+      if (live) node.loop = true;
+    }
+    srcs.push(node);
+    let tail = node;
+    l.filters.forEach((f, k) => {
+      const b = ctx.createBiquadFilter(); b.type = f.type;
+      put(b.frequency, f.freq, live?.raw.filters?.[k]?.freq); put(b.Q, f.q, live?.raw.filters?.[k]?.q);
+      tail.connect(b); tail = b;
+    });
+    const g = ctx.createGain();
+    put(g.gain, l.gain, live?.raw.gain);
+    tail.connect(g); tail = g;
+    if (l.lfo && (l.lfo.to === "gain" || osc)) {
+      const lo = ctx.createOscillator(), depth = ctx.createGain();
+      lo.type = "sine";
+      put(lo.frequency, l.lfo.rate, live?.raw.lfo.rate, live?.hz); put(depth.gain, l.lfo.depth, live?.raw.lfo.depth);
+      lo.connect(depth); depth.connect(l.lfo.to === "gain" ? g.gain : l.lfo.to === "freq" ? osc.frequency : osc.detune);
+      srcs.push(lo);
+    }
+    if (l.pan) { const p = ctx.createStereoPanner(); p.pan.value = l.pan; tail.connect(p); tail = p; }
+    tail.connect(out);
+    for (const s of srcs) { s.start(T); if (!live) s.stop(T + l.dur); }
+    return srcs;
+  }
+
+  /** 한 번짜리. @param o { to, delay(초), when(ctx 시각), gain, params } @returns { stop() } */
   function play(name, o = {}) {
     const sound = bank.sounds[name];
     if (!sound) return null;
-    const T0 = o.when ?? ctx.currentTime + (o.delay ?? 0);
+    const T0 = o.when ?? ctx.currentTime + (o.delay ?? 0), params = paramValues(sound, o.params);
     const out = ctx.createGain();
     out.gain.value = (sound.gain ?? 1) * (o.gain ?? 1);
     out.connect(o.to || ctx.destination);
     const sources = [];
-    sound.layers.forEach((raw, i) => {
-      const l = layerOf(raw), T = T0 + l.at;
-      let node;
-      if (OSC.includes(l.src)) {
-        node = ctx.createOscillator(); node.type = l.src;
-        automate(node.frequency, l.freq, T);
-        automate(node.detune, l.detune, T);
-      } else { node = ctx.createBufferSource(); node.buffer = noiseBuffer(name, i, l.src, l.dur); }
-      sources.push(node);
-      let tail = node;
-      for (const f of l.filters) {
-        const b = ctx.createBiquadFilter(); b.type = f.type;
-        automate(b.frequency, f.freq, T); automate(b.Q, f.q ?? 1, T);
-        tail.connect(b); tail = b;
-      }
-      const g = ctx.createGain();
-      automate(g.gain, l.gain, T);
-      tail.connect(g); tail = g;
-      if (l.pan) { const p = ctx.createStereoPanner(); p.pan.value = l.pan; tail.connect(p); tail = p; }
-      tail.connect(out);
-      node.start(T); node.stop(T + l.dur);
-    });
+    sound.layers.forEach((raw, i) => { const l = layerOf(raw, params, sound); sources.push(...startLayer(name, i, l, T0 + l.at, out)); });
     return { stop() { for (const s of sources) { try { s.stop(); } catch { /* 이미 끝남 */ } } out.disconnect(); } };
   }
 
-  return { play, names: Object.keys(bank.sounds), seconds: (name) => soundSeconds(bank.sounds[name]) };
+  /**
+   * 이어지는 소리(loop: true)를 켜 둡니다. dur가 없는 층은 계속 돌고, dur가 있는 층은 루프 길이마다 다시 납니다.
+   * @param o { to, when, gain, params, exact(구운 루프와 같은 주파수 격자를 씀), until(이 ctx 시각까지 미리 예약: OfflineAudioContext용) }
+   * @returns { set(params, 시정수초 = 0.05), stop(줄어드는 초 = 0.05), params }
+   */
+  function voice(name, o = {}) {
+    const sound = bank.sounds[name];
+    if (!sound) return null;
+    const T0 = o.when ?? ctx.currentTime, sec = sound.seconds;
+    let params = paramValues(sound, o.params);
+    const out = ctx.createGain();
+    out.gain.value = (sound.gain ?? 1) * (o.gain ?? 1);
+    out.connect(o.to || ctx.destination);
+    const bound = [], sources = [];
+    const hz = o.exact ? (f) => loopHz(f, sec) : (f) => f;
+    sound.layers.forEach((raw, i) => { if (raw.dur === undefined) sources.push(...startLayer(name, i, layerOf(raw, params, sound), T0, out, { raw, bound, hz })); });
+    // 루프 안에서 한 번씩 나는 층: 조금 앞서 예약합니다
+    const events = sound.layers.map((raw, i) => [raw, i]).filter(([raw]) => raw.dur !== undefined);
+    let next = 0, timer = null;
+    const schedule = (horizon) => {
+      for (; T0 + next * sec < horizon; next++) for (const [raw, i] of events) { const l = layerOf(raw, params, sound); startLayer(name, i, l, T0 + next * sec + l.at, out); }
+    };
+    if (events.length) {
+      if (o.until !== undefined) schedule(o.until);
+      else { schedule(ctx.currentTime + 0.4); timer = setInterval(() => schedule(ctx.currentTime + 0.4), 100); }
+    }
+    return {
+      get params() { return { ...params }; },
+      set(p, tc = 0.05) {
+        params = paramValues(sound, { ...params, ...p });
+        for (const [param, raw, map] of bound) param.setTargetAtTime(map(bind(raw, params)), ctx.currentTime, tc);
+      },
+      stop(fade = 0.05) {
+        if (timer) clearInterval(timer);
+        const t = ctx.currentTime;
+        out.gain.setTargetAtTime(0, t, fade / 4);
+        for (const s of sources) { try { s.stop(t + fade * 2); } catch { /* 이미 끝남 */ } }
+      },
+    };
+  }
+
+  return { play, voice, names: Object.keys(bank.sounds), seconds: (name) => soundSeconds(bank.sounds[name]) };
 }
