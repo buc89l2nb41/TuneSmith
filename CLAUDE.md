@@ -11,9 +11,10 @@
   약속 검사: `node D:/Claude/MakerHub/scripts/check-plugin.mjs . --skip-paid-refusal`
 - 받은 소리 묶음: `banks/packs/<id>/`(pack.json에 출처·라이선스). 부탁하기·MCP `sound_add`가 CC0·퍼블릭 도메인·CC BY만 받습니다. 지우기는 에디터 소리 단추.
 - 내보내기 CLI: `node tools/make.mjs <곡.song.json> [출력폴더] [--stems] [--no-ogg]`
+- 효과음 굽기 CLI: `node tools/sfx.mjs <레시피.sfx.json 또는 이름> [출력폴더] [--no-ogg] [--web] [--only=a,b]` (`--web`은 Chrome·Edge에서 웹 합성과 비교). 레시피는 `sfx/`·`examples/`, 형식은 DESIGN.md "합성 효과음"
 - 사운드폰트 안 음색 목록 다시 읽기(사운드폰트를 바꿨을 때): `node tools/scan-banks.mjs` → `src/core/presets.js`
 - 모든 음색이 소리 나는지: `node --max-old-space-size=12000 tools/check-sounds.mjs` (약 80초, 메모리 많이 씀)
-- 자체 시험: `npm test` (이론·표기, 결정성, 루프 이음매, 검사기가 망가진 입력을 잡는지, MIDI, 분위기 초안·변주·징글)
+- 자체 시험: `npm test` (이론·표기, 결정성, 루프 이음매, 검사기가 망가진 입력을 잡는지, MIDI, 분위기 초안·변주·징글, 합성 효과음)
 - 분위기 초안·변주·징글 한꺼번에: `node tools/try-moods.mjs <출력폴더>`
 - README용 소리·그림·숫자: `node tools/media.mjs` → `media/`
 - 에디터 "✦ 부탁하기": `server/ask.mjs`가 로그인된 Claude Code를 곡 도구만 쓰게 실행합니다(MCP 환경 변수 `TUNESMITH_ASK_SONG`로 그 곡만 저장). 규칙 글(rules)을 고치면 서버를 다시 켭니다.
@@ -36,6 +37,8 @@
 ## 코드 규칙
 - `src/core/`, `src/check/`, `src/render/`는 파일 입출력 없는 순수 JS입니다. `Math.random()`과 `Date.now()`를 쓰지 않습니다(난수는 `src/core/rng.js`의 시드 흐름).
 - `src/node/`는 Node 전용(사운드폰트 읽기, 파일 쓰기, ffmpeg).
+- `src/sfx/`는 합성 효과음(순수 JS)입니다. 곡 쪽(`src/core`, `src/render`)에서 가져다 쓰지 않습니다(`npm test`가 확인). `src/sfx/player.js`는 게임에 그대로 들어가는 웹 모듈이라 import를 넣지 않고, 굽는 쪽(`synth.js`)과 같은 소리가 나는지 `node tools/sfx.mjs street --web`으로 봅니다.
+- 효과음 레시피 형식을 바꾸면 `src/sfx/player.js`의 `SFX_FORMAT`을 올리고 DESIGN.md를 고칩니다.
 - 에디터(`src/editor/`)를 고치면 서버를 다시 켤 필요는 없지만, `src/core`·`src/check`·`server/`를 고치면 다시 켭니다(연주 워커가 예전 코드를 씀).
 - 곡 설계 형식을 바꾸면 `src/core/schema.js`의 `FORMAT_VERSION`을 올리고 DESIGN.md를 고칩니다.
 - 렌더 결과(WAV 해시)가 바뀌는 수정을 하면 README의 해시·숫자를 다시 잽니다(`node tools/media.mjs`).

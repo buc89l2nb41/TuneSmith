@@ -3,6 +3,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { makeSong } from "../src/node/make.js";
 import { checkDir } from "../src/node/checkdir.js";
 import { installPack } from "../src/node/packs.js";
+import { makeSfx, checkSfxDir } from "../src/node/sfxmake.js";
 
 try {
   let out;
@@ -10,6 +11,10 @@ try {
     out = makeSong(workerData.song, workerData.dir, { ...workerData.opts, onProgress: (f, m) => parentPort.postMessage({ progress: f, message: m }) });
   } else if (workerData.kind === "check") {
     out = checkDir(workerData.dir, { repro: workerData.repro, onProgress: (f, m) => parentPort.postMessage({ progress: f, message: m }) });
+  } else if (workerData.kind === "sfx") {
+    out = makeSfx(workerData.bank, workerData.dir, { ...workerData.opts, onProgress: (f, m) => parentPort.postMessage({ progress: f, message: m }) });
+  } else if (workerData.kind === "sfxcheck") {
+    out = await checkSfxDir(workerData.dir, { web: workerData.web, onProgress: (f, m) => parentPort.postMessage({ progress: f, message: m }) });
   } else if (workerData.kind === "pack") {
     out = await installPack(workerData.spec, { onProgress: (f, m) => parentPort.postMessage({ progress: f, message: m }) });
   }

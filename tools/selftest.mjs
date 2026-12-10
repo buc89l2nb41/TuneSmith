@@ -226,5 +226,82 @@ for (const k of ["victory", "defeat"]) {
   (await import("../src/node/banks.js")).refreshPacks(); // 시험 뒤 실제 설치된 묶음을 다시 등록
 }
 
+// 합성 효과음: 형식 검사, 곡선, 파형, 결정성, 검사기가 망가진 소리를 잡는지, 내보내기, 웹 재생과 같은지
+{
+  const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+  const { readBank } = await import("../src/sfx/schema.js");
+  const { renderSound, sampleCurve, oscillator } = await import("../src/sfx/synth.js");
+  const { measure, checkSound } = await import("../src/sfx/measure.js");
+  const { makeSfx, checkSfxDir } = await import("../src/node/sfxmake.js");
+  const street = JSON.parse(fs.readFileSync("examples/street.sfx.json", "utf8"));
+  const { bank, errors } = readBank(street);
+  t("효과음: 예시 레시피 읽기", errors.length === 0 && Object.keys(bank.sounds).length === 8);
+  const env = [[0, 0.0001], [0.012, 0.3, "exp"], [0.2, 0.0001, "exp"]];
+  const one = (layer, extra = {}) => readBank({ seed: 1, sounds: { s: { layers: [layer], ...extra } } });
+  const errOf = (layer, extra) => one(layer, extra).errors.join(" ");
+  t("효과음 형식: 모르는 src·모르는 칸·0을 지나는 exp·시정수 없는 target·노이즈에 freq → 오류",
+    /src/.test(errOf({ src: "sinus", dur: 0.2, freq: 440 })) && /모르는 칸/.test(errOf({ src: "sine", dur: 0.2, freq: 440, volume: 1 }))
+    && /exp/.test(errOf({ src: "sine", dur: 0.2, freq: 440, gain: [[0, 0.3], [0.2, 0, "exp"]] })) && /시정수/.test(errOf({ src: "sine", dur: 0.2, freq: 440, gain: [[0, 0.3], [0.1, 0, "target"]] }))
+    && /노이즈/.test(errOf({ src: "white", dur: 0.2, freq: 440 })) && /길이/.test(errOf({ src: "sine", dur: 11, freq: 440 })) && !errOf({ src: "sine", dur: 0.2, freq: 440, gain: env }));
+  // 곡선: Web Audio 자동화와 같은 값
+  const lin = sampleCurve([[0, 0], [1, 10, "lin"]], 11, 10), ex = sampleCurve([[0, 1], [1, 100, "exp"]], 11, 10), tg = sampleCurve([[0, 1], [0.5, 0, "target", 0.1]], 11, 10), st = sampleCurve([[0.2, 5], [0.5, 7]], 11, 10);
+  t("효과음 곡선: lin·exp·target·step", Math.abs(lin[5] - 5) < 1e-9 && Math.abs(ex[5] - 10) < 1e-9 && tg[4] === 1 && Math.abs(tg[7] - Math.exp(-2)) < 1e-9 && st[0] === 5 && st[4] === 5 && st[5] === 7);
+  // 파형: 브라우저 파형표와 같은 정규화(사각파 평평한 곳 ≈ 0.85, 봉우리 1), 사인은 그대로
+  const sq = oscillator("square", 100, 0, 441), sn = oscillator("sine", 1000, 0, 4410);
+  const sqMax = sq.reduce((m, v) => Math.max(m, v), 0);
+  t("효과음 파형: 사각파 평평한 곳 0.85·봉우리 1, 사인 = sin", Math.abs(sq[110] - 0.848) < 0.01 && sqMax > 0.9 && sqMax <= 1.0001 && sn.every((v, k) => Math.abs(v - Math.sin((2 * Math.PI * 1000 * k) / 44100)) < 1e-3), `평평한 곳 ${sq[110].toFixed(3)}, 봉우리 ${sqMax.toFixed(3)}`);
+  // 결정성
+  const hash = (b, n) => { const p = renderSound(b, n); return sha(encodeWav(p.L, p.R, p.sr, null)); };
+  const all = (b) => Object.keys(b.sounds).map((n) => hash(b, n)).join();
+  const h1 = all(bank);
+  const kid = spawnSync(process.execPath, ["-e", `
+    Promise.all([import("./src/sfx/schema.js"), import("./src/sfx/synth.js"), import("./src/render/wav.js"), import("./src/node/make.js"), import("node:fs")]).then(([S, Y, W, M, fs]) => {
+      const { bank } = S.readBank(JSON.parse(fs.readFileSync("examples/street.sfx.json", "utf8")));
+      process.stdout.write(Object.keys(bank.sounds).map((n) => { const p = Y.renderSound(bank, n); return M.sha(W.encodeWav(p.L, p.R, p.sr, null)); }).join());
+    });`], { encoding: "utf8" });
+  t("효과음: 두 번 굽기·새 프로세스에서 굽기 → 같은 해시", h1 === all(bank) && kid.stdout.trim() === h1, h1.slice(0, 16));
+  t("효과음: 시드를 바꾸면 노이즈 소리만 달라짐", hash(readBank({ ...street, seed: 2 }).bank, "crash") !== hash(bank, "crash") && hash(readBank({ ...street, seed: 2 }).bank, "coin") === hash(bank, "coin"));
+  // 잰 값
+  const coin = measure(renderSound(bank, "coin")), crash = measure(renderSound(bank, "crash")), splash = measure(renderSound(bank, "splash"));
+  t("효과음 잰 값: 동전은 988 → 1319 Hz 음, 충돌은 낮고, 물보라는 잡음", Math.abs(coin.pitchStartHz - 988) < 5 && Math.abs(coin.pitchEndHz - 1319) < 5 && coin.tonal > 0.9 && coin.seconds === 0.44 && crash.centroidHz < 300 && crash.bands.low > 80 && splash.tonal < 0.8,
+    `동전 ${coin.pitchStartHz} → ${coin.pitchEndHz} Hz, 충돌 중심 ${crash.centroidHz} Hz, 물보라 tonal ${splash.tonal}`);
+  // 검사기가 망가진 소리를 잡는지
+  const levels = (layer, extra) => { const r = one(layer, extra); const p = renderSound(r.bank, "s"); return Object.fromEntries(checkSound(p).map((i) => [i.id, i.level])); };
+  const good = levels({ src: "sine", dur: 0.2, freq: 440, gain: env });
+  t("효과음 검사: 멀쩡한 소리는 모두 통과", Object.values(good).every((l) => l === "pass"));
+  t("효과음 검사: 끝을 안 닫음 → cut_end, 너무 큼 → clip, 너무 작음 → silent, 늦게 시작 → lead_in, 한쪽으로 치우침 → dc",
+    levels({ src: "sine", dur: 0.2, freq: 440, gain: 0.3 }).cut_end === "error" && levels({ src: "sine", dur: 0.2, freq: 440, gain: env }, { gain: 6 }).clip === "error"
+    && levels({ src: "sine", dur: 0.2, freq: 440, gain: env }, { gain: 0.01 }).silent === "error" && levels({ src: "sine", at: 0.1, dur: 0.2, freq: 440, gain: env }).lead_in === "warn"
+    && levels({ src: "square", dur: 0.05, freq: 4, gain: [[0, 0.3], [0.04, 0.3], [0.05, 0.0001, "exp"]] }).dc === "warn");
+  // 내보내기 폴더
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-"));
+  const rep = makeSfx(street, tmp, { ogg: false });
+  const want = ["street.sfx.json", "coin.wav", "overview.png", "tunesmith-sfx.js", "listen.html", "report.json"];
+  t("효과음 내보내기: 파일·보고·해시", rep.ok && want.every((f) => fs.existsSync(path.join(tmp, f))) && rep.sounds.coin.wavSha256 === hash(bank, "coin") && rep.sounds.moo.problems.some((p) => p.id === "lead_in"), `${rep.files.length}개 파일, 검사 ${rep.summary.passed}/${rep.summary.total}`);
+  const louder = structuredClone(street); louder.sounds.coin.gain = 2;
+  const rep2 = makeSfx(louder, fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-")), { ogg: false, picture: false, previous: rep });
+  t("효과음 회차 비교: 바뀐 소리는 잰 값 차이, 안 바뀐 소리는 같다고", Math.abs(rep2.sounds.coin.changed.peakDb.to - rep2.sounds.coin.changed.peakDb.from - 6.02) < 0.02 && typeof rep2.sounds.crash.changed === "string");
+  const badRep = makeSfx({ sounds: { s: { layers: [{ src: "sinus", dur: 1 }] } } }, fs.mkdtempSync(path.join(os.tmpdir(), "tunesmith-sfx-")), { ogg: false });
+  t("효과음 내보내기: 레시피 오류면 실패 보고만", !badRep.ok && badRep.errors.length > 0 && badRep.files.join() === "report.json");
+  const chk = await checkSfxDir(tmp);
+  const wavPath = path.join(tmp, "coin.wav"), bytes = fs.readFileSync(wavPath); bytes[2000] ^= 0x10; fs.writeFileSync(wavPath, bytes);
+  const chk2 = await checkSfxDir(tmp);
+  t("효과음 다시 검사: 같은 해시 통과, WAV를 고치면 실패", chk.ok && chk.sounds.coin.items.find((i) => i.id === "repro").ok && !chk2.ok && !chk2.sounds.coin.items.find((i) => i.id === "repro").ok);
+  fs.writeFileSync(wavPath, (bytes[2000] ^= 0x10, bytes));
+  // 웹 재생 모듈: 의존 없는 파일 하나, 브라우저에서 낸 소리가 구운 파일과 같은지
+  const playerSrc = fs.readFileSync("src/sfx/player.js", "utf8");
+  t("효과음 재생 모듈: import 없는 파일 하나, 결과 폴더의 것과 같음", !/^\s*import\s/m.test(playerSrc) && fs.readFileSync(path.join(tmp, "tunesmith-sfx.js"), "utf8") === playerSrc);
+  const { browserPath } = await import("../src/node/sfxweb.js");
+  if (browserPath()) {
+    const w = await checkSfxDir(tmp, { web: true });
+    const worst = Object.values(w.sounds).reduce((m, s) => Math.max(m, Math.abs(s.web.rmsDbDiff)), 0);
+    t("효과음 웹 재생: 브라우저에서 합성한 소리 = 구운 파일 (8개)", w.ok && Object.values(w.sounds).every((s) => s.web && s.items.find((i) => i.id === "web").ok), `RMS 차이 최대 ${worst} dB`);
+  } else console.log("건너뜀  효과음 웹 재생 비교 — Chrome·Edge를 찾지 못했습니다");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  // 곡은 계속 사운드폰트 샘플만: 곡 쪽 코드가 합성 엔진을 가져다 쓰지 않습니다
+  const songSide = ["src/core", "src/render"].flatMap((d) => fs.readdirSync(d).map((f) => path.join(d, f))).concat(["src/check/check.js", "src/node/make.js", "server/render-worker.mjs"]);
+  t("곡 렌더는 효과음 합성 엔진을 쓰지 않음", songSide.every((f) => !/sfx\//.test(fs.readFileSync(f, "utf8"))), `${songSide.length}개 파일`);
+}
+
 console.log(`\n${fail ? "실패 있음" : "모두 통과"}: 통과 ${pass}, 실패 ${fail}`);
 process.exit(fail ? 1 : 0);
