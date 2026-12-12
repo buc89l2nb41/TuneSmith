@@ -20,12 +20,13 @@
 - 에디터 "✦ 부탁하기": `server/ask.mjs`가 로그인된 Claude Code를 곡 도구만 쓰게 실행합니다(MCP 환경 변수 `TUNESMITH_ASK_SONG`로 그 곡만 저장). 규칙 글(rules)을 고치면 서버를 다시 켭니다.
 - 에디터 스크린샷(서버가 켜져 있어야 함): `node tools/shot.mjs <곡 이름> <out.png> [key|mix|ab]`
 - 게임 폴더 연결 목록은 `games.json`(이 PC 전용, gitignore). 게임 곡은 `<게임>/tunesmith/<이름>.song.json`, 에디터 내보내기는 그 게임의 음악 폴더로.
+- fal.ai 효과음: 에디터 위쪽 "효과음" 화면의 fal 키 단추로 키를 넣습니다(TuneSmith/.env의 FAL_KEY, 저장소에 올리지 않음). 8비트(무료)·fal(유료)로 후보 뽑기·다듬기·WAV/OGG 내려받기. MCP sfx_generate는 유료. 화면 시험은 TUNESMITH_FAKE_FAL=1과 TUNESMITH_ENV=<가짜 .env>.
 - OGG는 ffmpeg를 씁니다. `FFMPEG` 환경 변수가 없으면 `D:/Cursor/SpriteGen/node_modules/ffmpeg-static/ffmpeg.exe`, 그다음 PATH를 봅니다.
 
 ## 규칙
 - 문구는 쉬운 존댓말로 씁니다.
 - README와 화면의 수치는 실제로 잰 것만 씁니다. 잰 날짜와 PC를 함께 적습니다.
-- mock 소리를 쓰지 않습니다. 소리는 사운드폰트 샘플로만 냅니다.
+- mock 소리를 쓰지 않습니다. 소리는 사운드폰트 샘플로만 냅니다. 효과음은 레시피 합성과 fal.ai로 만든 효과음 파일도 씁니다(출처 기록 필수: 모델·설명 글·requestId·날짜, 2026-12-11 사용자 허락).
 - 기존 곡·게임 음악의 멜로디·화성 진행을 따라 쓰거나 샘플링하지 않습니다. 저작권이 있는 음원을 넣지 않습니다.
   (I–V–vi–IV 같은 흔한 화성 진행과 장르 관습은 괜찮습니다. 특정 곡의 멜로디를 옮기지 않습니다.)
 - 사운드폰트: `banks: "safe"`는 MuseScore_General(MIT)만, `"all"`은 GeneralUser GS도 씁니다. 사용자가 곡마다 고릅니다(2026-12-08 결정).
