@@ -1,4 +1,4 @@
-// TuneSmith MakerHub 플러그인: stdio MCP 서버 (포트 없음). 모든 도구는 무료입니다(로컬 계산).
+// TuneSmith MakerHub 플러그인: stdio MCP 서버 (포트 없음). sfx_generate(fal.ai)만 돈이 들고, 나머지는 무료입니다(로컬 계산).
 // Claude Code에 직접 붙여도 됩니다: claude mcp add tunesmith -- node makerhub/server.ts
 // 규칙: 스키마에 .default()를 쓰지 않습니다. 표준 출력에 글을 쓰지 않습니다(log()만).
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -16,7 +16,13 @@ import { checkScore, summarize } from "../src/check/check.js";
 import { sketchSong, variant, jingle, MOOD_NAMES } from "../src/core/sketch.js";
 import { BANK_FILES, bankAvailable, refreshPacks } from "../src/node/banks.js";
 import { listSongs, resolveSong, saveSong, songPath } from "../src/node/songs.js";
-import { resolveBank, saveBank, sfxBrief } from "../src/node/sfxmake.js";
+import { resolveBank, saveBank, sfxBrief, filesDirOf, SFX_DIR } from "../src/node/sfxmake.js";
+import { pickCandidate, setClip, loadClip } from "../src/node/sfxfiles.js";
+import { sfxPicture } from "../src/node/sfxpicture.js";
+import { measure } from "../src/sfx/measure.js";
+import { writeChips } from "../src/node/sfxexport.js";
+import { CHIP_KINDS, CHIP_KNOBS } from "../src/sfx/chip.js";
+import { generateSfx, checkRequest, readFalKey, listJobs, spent, modelOf, copyCandidates } from "../src/node/falsfx.js";
 
 const server = new McpServer({ name: "tunesmith", version: "0.1.0" });
 
@@ -316,15 +322,15 @@ server.registerTool("sfx_make", {
   const r = await runJob({ tool: "sfx_make", args, extra: extra as unknown as Extra, paid: false, schema: z.object(sfxShape) }, async (job) => {
     await job.progress(0, 100, "레시피를 읽는 중입니다");
     if (ONLY_SONG && args.save) fail(Object.assign(new Error("이번 부탁에서는 효과음 레시피를 저장할 수 없습니다"), { code: "bad_input" }));
-    let json: any, previous: any;
-    try { json = resolveBank(args).json; } catch (e) { fail(e); }
+    let json: any, previous: any, filesDir: string | undefined;
+    try { const got = resolveBank(args); json = got.json; filesDir = got.source ? filesDirOf(got.source) : undefined; } catch (e) { fail(e); }
     if (args.from_job) {
       const p = path.join(OUTPUT_DIR, args.from_job, "report.json");
       if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(args.from_job) || !existsSync(p)) fail(Object.assign(new Error(`from_job "${args.from_job}" 작업의 report.json이 없습니다`), { code: "bad_input" }));
       previous = JSON.parse(readFileSync(p, "utf8"));
     }
     if (args.save) { try { saveBank(args.save, json); } catch (e) { fail(e); } }
-    rep = await inWorker(job, { kind: "sfx", bank: json, dir: job.dir, opts: { ogg: args.ogg !== false, only: args.only, params: args.params, previous } });
+    rep = await inWorker(job, { kind: "sfx", bank: json, dir: job.dir, opts: { ogg: args.ogg !== false, only: args.only, params: args.params, previous, filesDir } });
     return { files: rep.files };
   });
   if (rep) {
@@ -349,6 +355,145 @@ server.registerTool("sfx_check", {
     return { files: ["check.json"] };
   });
   if (rep) return withText(r, { ok: rep.ok, summary: rep.summary, problems: rep.items.filter((i: any) => i.level !== "pass"), sounds: Object.fromEntries(Object.entries(rep.sounds).map(([n, s]: [string, any]) => [n, { ok: s.ok, ...(s.web ? { web: s.web } : {}), ...(s.problems.length ? { problems: s.problems.map((p: any) => p.msg) } : {}) }])) });
+  return r;
+});
+
+// ---------------------------------------------------------------- fal.ai로 효과음 후보 받기 (돈이 듦)
+const genShape = {
+  sound: z.string().describe("효과음 이름 (영문자로 시작, 영문·숫자·_, 예: punch). 후보가 이 이름으로 모입니다"),
+  prompt: z.string().describe("만들 소리 설명. 영어가 잘 됩니다. 무엇이 어떤 재질에 어떻게 부딪히는지, 공간(실내·실외), 길이감을 적습니다. 예: \"a single heavy punch hitting a leather bag, dry, close\""),
+  seconds: z.number().optional().describe("길이(초). 없으면 2. 모델마다 범위가 다릅니다 (ElevenLabs 0.5~30)"),
+  model: z.string().optional().describe("fal 모델 이름. 없으면 elevenlabs/sound-effects/v3. 표에 있는 것: elevenlabs/sound-effects/v3, sonilo/v1.1/text-to-sound-effects, mirelo-ai/sfx2.0/text-to-audio, fal-ai/stable-audio-3/small/sfx/text-to-audio. 다른 이름도 됩니다(입력은 prompt·duration)"),
+  count: z.number().int().optional().describe("후보 개수 1~4. 없으면 1. 한 번에 여러 개를 받는 모델(Mirelo)이 아니면 그 수만큼 따로 요청합니다"),
+  bank: z.string().optional().describe("이 후보를 넣을 효과음 묶음 이름 (sfx/<이름>.sfx.json). 기록과 비용 합계에 씁니다"),
+  negative: z.string().optional().describe("빼고 싶은 소리 (Mirelo, Stable Audio만)"),
+  loop: z.boolean().optional().describe("이어지는 소리로 만들기 (ElevenLabs만)"),
+};
+// ---------------------------------------------------------------- 8비트 기본 효과음 (무료)
+const chipShape = {
+  name: z.string().describe("파일 이름 (영문 소문자·숫자·_, 예: coin_pickup). 여러 개면 <이름>_1, <이름>_2 …"),
+  kind: z.enum(Object.keys(CHIP_KINDS) as [string, ...string[]]).optional().describe(`종류: ${Object.entries(CHIP_KINDS).map(([k, v]) => `${k}(${v.label})`).join(", ")}. 없으면 prompt·name에서 짐작`),
+  prompt: z.string().optional().describe("어떤 소리인지 짧게 (종류 짐작에만 씀, 예: \"동전 먹는 소리\", \"laser shot\")"),
+  count: z.number().int().min(1).max(8).optional().describe("몇 개 만들지 (1~8, 기본 3). 시드가 하나씩 달라 조금씩 다른 소리"),
+  seed: z.number().int().min(0).optional().describe("첫 시드 (기본 1). 같은 kind·seed면 늘 같은 소리"),
+  knobs: z.object({ length: z.number().optional(), pitch: z.number().optional(), bright: z.number().optional(), slide: z.number().optional(), wave: z.enum(["auto", "square", "triangle", "sawtooth"]).optional() }).optional()
+    .describe(`손잡이: ${Object.entries(CHIP_KNOBS).map(([k, d]: [string, any]) => `${k}(${d.label}, ${d.values ? d.values.join("·") : `${d.min}~${d.max}`}, 기본 ${d.value})`).join(", ")}`),
+  ogg: z.boolean().optional().describe("OGG도 만들기 (없으면 만듦, ffmpeg 필요)"),
+};
+server.registerTool("sfx_chip", {
+  title: "8비트 효과음 만들기",
+  description: "8비트(칩튠) 효과음을 WAV·OGG 파일로 만들어 경로를 돌려줍니다. 사각파·삼각파·톱니파와 노이즈를 미끄러지는 음높이·짧은 엔벨로프로 엮습니다. 종류는 동전·점프·파워업·레이저·때림·아픔·폭발·선택·성공·실패. knobs(길이·음높이·밝기·미끄러짐·파형)로 고칩니다. 같은 kind·seed·knobs면 늘 같은 소리입니다. 후보는 fal 후보와 같은 기록(.gen/sfx)으로 남아 sfx_candidates에 보이고 sfx_pick으로 묶음에 넣을 수도 있습니다. 돌려받은 파일을 게임의 효과음 폴더에 복사해 씁니다. 소리가 좋은지는 사람이 듣고 판정합니다. 무료(로컬 계산).",
+  inputSchema: chipShape,
+}, async (args, extra) => {
+  let got: any;
+  const r = await runJob({ tool: "sfx_chip", args, extra: extra as unknown as Extra, paid: false, schema: z.object(chipShape) }, async (job) => {
+    await job.progress(0, 100, "8비트 소리를 만드는 중입니다");
+    try { got = writeChips({ ...args, out: job.dir }); } catch (e) { fail(e); }
+    return { files: got.files.flatMap((f: any) => [f.wav, f.ogg].filter(Boolean).map((p: string) => path.basename(p))) };
+  });
+  if (got) return withText(r, { kind: got.kind, label: got.label, files: got.files, note: got.note, job: r.structuredContent.job });
+  return r;
+});
+
+server.registerTool("sfx_generate", {
+  title: "fal.ai로 효과음 후보 받기",
+  description: "fal.ai 효과음 모델로 실제 같은 효과음 후보를 받습니다. 돈이 듭니다(ElevenLabs V3 1초 $0.002, Mirelo 1초·1개 $0.015, Sonilo 1초·1개 $0.0018, Stable Audio 1개 $0.0206; 결과의 cost.estimate). " +
+    "결과 폴더에 후보 WAV(cand_N.wav), 원본, 한 장 그림(overview.png: 후보마다 파형·스펙트로그램), job.json(모델, 설명 글, requestId)이 생기고, .gen/sfx/<번호>/에도 남습니다. " +
+    "소리를 들을 수 없으니 그림과 잰 값으로 고르고, 사람이 에디터 효과음 화면에서 들어 고르게 합니다. 고른 후보는 sfx_pick으로 묶음에 넣습니다. 실패해도 돈이 나갔을 수 있으니 같은 요청을 바로 다시 보내지 않습니다.",
+  inputSchema: genShape,
+}, async (args, extra) => {
+  let job: any;
+  const r = await runJob({ tool: "sfx_generate", args, extra: extra as unknown as Extra, paid: true, schema: z.object(genShape) }, async (wk) => {
+    // 여기까지 왔으면 승인된 호출입니다. 돈이 나가기 전에 확인할 것을 먼저 봅니다.
+    if (ONLY_SONG) throw new PluginError("bad_input", "부탁하기에서는 효과음 후보를 받지 않습니다 (돈이 들어서 사람이 누릅니다)");
+    let req: any;
+    try { req = checkRequest(args); } catch (e) { fail(e); }
+    if (!readFalKey()) throw new PluginError("missing_key", "FAL_KEY가 없습니다. 허브 설정이나 TuneSmith/.env에 FAL_KEY=... 를 넣어 주세요.");
+    await wk.progress(0, 100, "fal 대기열에 넣는 중입니다");
+    try {
+      job = await generateSfx({ ...args, onProgress: (f: number, m: string) => { void wk.progress(Math.round(f * 90), 100, m); } });
+    } catch (e: any) {
+      if (e.code === "bad_input" || e.code === "missing_key" || e.code === "missing_program") throw new PluginError(e.code, e.message);
+      throw new PluginError("upstream_failed", e.message, false);
+    }
+    const files = copyCandidates(job, wk.dir);
+    return { files, cost: { estimate: job.estimate, currency: "USD", actual: null, note: `예상 금액입니다(${modelOf(req.model.id).price?.note ?? "값 모름"}). 실제 금액은 fal 사용량 화면에서 확인합니다. 원본: .gen/sfx/${job.id}` } } as any;
+  });
+  if (job) return withText(r, { job: job.id, sound: job.sound, model: job.model, prompt: job.prompt, estimate: job.estimate, candidates: job.candidates.map((c: any) => ({ id: `${job.id}/${c.n}`, seconds: c.seconds, peakDb: c.peakDb, lufs: c.lufs, centroidHz: c.centroidHz })), picture: path.join(OUTPUT_DIR, String(r.structuredContent.job), "overview.png") });
+  return r;
+});
+
+const candShape = {
+  sound: z.string().optional().describe("이 효과음의 후보만"),
+  bank: z.string().optional().describe("이 묶음으로 받은 후보만"),
+};
+server.registerTool("sfx_candidates", {
+  title: "받은 효과음 후보 목록",
+  description: "sfx_generate(또는 에디터)로 받은 후보를 새 것부터 돌려줍니다: 후보 번호(<작업>/<N>), 모델, 설명 글, 길이, 잰 값, 버렸는지. 무료.",
+  inputSchema: candShape,
+}, async (args, extra) => {
+  let list: any[] = [];
+  const r = await runJob({ tool: "sfx_candidates", args, extra: extra as unknown as Extra, paid: false, schema: z.object(candShape) }, async (wk) => {
+    await wk.progress(0, 1, "받은 후보를 읽는 중입니다");
+    list = listJobs({ sound: args.sound, ...(args.bank ? { bank: args.bank } : {}) }).map((j: any) => ({ job: j.id, sound: j.sound, bank: j.bank, model: j.model, prompt: j.prompt, seconds: j.seconds, created: j.created, status: j.status, ...(j.fake ? { fake: true } : {}), estimate: j.estimate,
+      candidates: j.candidates.map((c: any) => ({ id: `${j.id}/${c.n}`, seconds: c.seconds, peakDb: c.peakDb, lufs: c.lufs, centroidHz: c.centroidHz, ...(c.chip ? { chip: c.chip } : {}), ...(c.discarded ? { discarded: true } : {}) })) }));
+    writeFileSync(path.join(wk.dir, "candidates.json"), JSON.stringify(list, null, 2));
+    await wk.progress(1, 1, "끝났습니다");
+    return { files: ["candidates.json"] };
+  });
+  return withText(r, { jobs: list.length, spent: spent(), list: list.slice(0, 30) });
+});
+
+const pickShape = {
+  bank: z.string().describe("효과음 묶음 이름: sfx/<이름>.sfx.json (없으면 새로 만듭니다). examples/의 예시는 고치지 않으니 먼저 다른 이름으로 저장(sfx_make의 save)합니다"),
+  sound: z.string().describe("효과음 이름 (예: punch)"),
+  candidate: z.string().optional().describe("넣을 후보 번호 \"<작업>/<N>\" (sfx_generate·sfx_candidates의 id). 없으면 이미 고른 파일(index)의 다듬기만 바꿉니다"),
+  index: z.number().int().optional().describe("이미 고른 파일의 번호(1부터). candidate 없이 줄 때 그 파일의 다듬기를 바꾸거나 remove로 뺍니다"),
+  remove: z.boolean().optional().describe("index 파일을 묶음에서 뺍니다"),
+  trim: z.array(z.number()).optional().describe("[시작초, 끝초]: 앞뒤 자르기 (없으면 처음부터 끝까지)"),
+  fadeIn: z.number().optional().describe("처음 페이드(초). 없으면 0.002"),
+  fadeOut: z.number().optional().describe("끝 페이드(초). 없으면 0.03"),
+  lufs: z.number().optional().describe("크기 맞추기 목표(LUFS, -40~-6). 없으면 -18. 피크는 -1 dBFS 아래로 묶입니다"),
+  vary: z.object({ pitch: z.number().optional(), gain: z.number().optional() }).optional().describe("번갈아 낼 때 흔들기: pitch(센트, 0~1200), gain(dB, 0~12). 없으면 { pitch: 60, gain: 1.5 }"),
+  group: z.string().optional().describe("효과음 갈래 (예: 사람, 차, UI) — 에디터 목록을 나눕니다"),
+};
+server.registerTool("sfx_pick", {
+  title: "효과음 후보를 묶음에 넣기·다듬기",
+  description: "받은 후보(sfx_generate)를 효과음 묶음(sfx/<bank>.sfx.json)의 소리에 넣습니다. 후보 WAV는 묶음 옆 <bank>.files/에 복사되고, 묶음에 다듬기(앞뒤 자르기, 페이드, LUFS 크기 맞추기)와 출처(모델, 설명 글, requestId, 날짜)가 적힙니다. " +
+    "같은 소리에 여러 개를 넣으면 게임에서 번갈아 나고, vary만큼 음높이·크기가 흔들립니다. 결과로 다듬은 소리의 잰 값과 그림(overview.png)을 돌려줍니다. 게임용 파일은 sfx_make {name: bank}로 굽습니다. 무료.",
+  inputSchema: pickShape,
+}, async (args, extra) => {
+  let out: any;
+  const r = await runJob({ tool: "sfx_pick", args, extra: extra as unknown as Extra, paid: false, schema: z.object(pickShape) }, async (wk) => {
+    await wk.progress(0, 2, "묶음에 넣는 중입니다");
+    if (ONLY_SONG) fail(Object.assign(new Error("이번 부탁에서는 효과음 묶음을 고칠 수 없습니다"), { code: "bad_input" }));
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(args.bank)) fail(Object.assign(new Error("묶음 이름은 영문·숫자·_·-만 씁니다"), { code: "bad_input" }));
+    const bankFile = path.join(SFX_DIR, `${args.bank}.sfx.json`);
+    const settings = { trim: args.trim, fadeIn: args.fadeIn, fadeOut: args.fadeOut, lufs: args.lufs };
+    let k = 0;
+    try {
+      if (args.candidate) k = pickCandidate({ bankFile, sound: args.sound, cand: args.candidate, ...settings, vary: args.vary, group: args.group }).k;
+      else {
+        if (!args.index) fail(Object.assign(new Error("candidate(넣을 후보)나 index(고칠 파일 번호)가 필요합니다"), { code: "bad_input" }));
+        k = args.index! - 1;
+        setClip(bankFile, args.sound, k, { ...settings, remove: args.remove });
+        if (args.vary || args.group) { const b = JSON.parse(readFileSync(bankFile, "utf8")); if (args.vary) b.sounds[args.sound].vary = args.vary; if (args.group) b.sounds[args.sound].group = args.group; writeFileSync(bankFile, JSON.stringify(b, null, 2) + "\n"); }
+      }
+    } catch (e) { fail(e); }
+    await wk.progress(1, 2, "다듬은 소리를 재는 중입니다");
+    const bank = JSON.parse(readFileSync(bankFile, "utf8")), s = bank.sounds[args.sound];
+    const files: string[] = [];
+    const clips = (s?.files || []).map((f: any, i: number) => {
+      const pcm = loadClip(filesDirOf(bankFile), f), m = measure(pcm);
+      return { index: i + 1, src: f.src, trim: f.trim ?? null, lufsTarget: f.lufs, lufs: pcm.lufs, gainDb: pcm.gainDb, limited: pcm.limited, seconds: m.seconds, peakDb: m.peakDb, centroidHz: m.centroidHz, from: f.from, pcm, m };
+    });
+    if (clips.length) { writeFileSync(path.join(wk.dir, "overview.png"), sfxPicture(clips.map((c: any) => ({ name: `${args.sound}_${c.index}`, pcm: c.pcm, measures: c.m, ok: !c.from.fake })))); files.push("overview.png"); }
+    out = { bank: args.bank, file: bankFile, sound: args.sound, changed: args.remove ? `${k + 1}번을 뺐습니다` : `${k + 1}번`, vary: s?.vary ?? null, group: s?.group ?? null, files: clips.map(({ pcm, m, ...c }: any) => c) };
+    writeFileSync(path.join(wk.dir, "pick.json"), JSON.stringify(out, null, 2)); files.push("pick.json");
+    await wk.progress(2, 2, "끝났습니다");
+    return { files };
+  });
+  if (out) return withText(r, { ...out, picture: path.join(OUTPUT_DIR, String(r.structuredContent.job), "overview.png") });
   return r;
 });
 

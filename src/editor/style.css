@@ -77,6 +77,12 @@ code { font-family: var(--mono); font-size: 12px; background: var(--raised); pad
 .brand { gap: 8px; font-weight: 800; font-size: 15px; letter-spacing: -.2px; padding-right: 6px;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand .logo { width: 24px; height: 24px; stroke-width: 2.2; }
+/* 위쪽 곡 / 효과음 화면 바꾸기 (index.html, sfx.html) */
+.modes { display: inline-flex; }
+.modes a { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: var(--r-sm); color: var(--text2); text-decoration: none; font-weight: 600; border: 1px solid transparent; }
+.modes a svg.i { width: 16px; height: 16px; }
+.modes a:hover { background: var(--raised); color: var(--text); }
+.modes a.on { background: var(--raised2); color: #fff; border-color: var(--line3); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
 #songSel { max-width: 190px; min-width: 140px; height: 32px; font-weight: 600; background-color: var(--raised); }
 #saveBtn { position: relative; }
 #saveBtn.dirty::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg2); }

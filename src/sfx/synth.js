@@ -130,6 +130,7 @@ function renderLayer(l, n, seed, period = 0) {
  */
 export function renderSound(bank, name, given = {}) {
   const sound = bank.sounds[name];
+  if (!sound.layers) throw Object.assign(new Error(`${name}은(는) 고른 효과음 파일만 있는 소리라 합성할 층이 없습니다`), { code: "bad_input" });
   const params = paramValues(sound, given);
   const N = Math.round(soundSeconds(sound) * SR), loop = sound.loop === true;
   const total = loop ? 3 * N : N;

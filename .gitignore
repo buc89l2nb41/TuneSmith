@@ -11,3 +11,6 @@ songs/tune_*.song.json
 songs/*_mine.song.json
 # 이 PC에 연결한 게임 폴더 목록
 games.json
+# fal.ai 키 (FAL_KEY=...)와 받은 효과음 후보 원본
+.env
+.gen/

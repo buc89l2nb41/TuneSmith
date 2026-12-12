@@ -178,7 +178,7 @@
 - 에디터의 소리 단추(곡 고르기 옆): 받은 묶음과 라이선스·만든 사람·출처를 보고, 지우거나, 인도 악기를 받습니다(`tools/get-banks.mjs --only india`).
 - 확인(2026-12-09, i7-8086K · Windows 10): VCSL 오카리나 10개 파일(9.2MB) 받아 묶기 약 2.4초. 부탁하기에 "얼후로 쓸쓸한 저녁 강가 곡"을 부탁 → Claude가 SFZ Instruments의 CC0 얼후 샘플(GitHub)을 찾아 `sound_add`로 넣고 곡을 써서 저장(`songs/evening_river`, 검사 17/17).
 
-## 합성 효과음 (src/sfx, sfx 형식 2)
+## 합성 효과음 (src/sfx, sfx 형식 3)
 효과음(한 번짜리와 이어지는 루프)은 사운드폰트가 아니라 레시피(오실레이터·노이즈·필터·이득 곡선)로 합성합니다. 곡과는 따로 도는 길이고, 곡 렌더는 이 합성 엔진을 쓰지 않습니다(`npm test`가 확인). 곡의 악기 소리는 계속 사운드폰트 샘플만 씁니다.
 
 만드는 흐름: 레시피를 쓴다 → `sfx_make`로 굽는다 → 그림과 잰 값을 본다 → 고쳐서 `from_job`으로 다시 굽는다 → 사람이 `listen.html`로 듣는다.
@@ -256,6 +256,9 @@
 | quiet | 주의 | 샘플 피크 ≥ -20 dBFS |
 | lead_in | 주의 | 소리 시작까지 ≤ 20ms |
 | dc | 주의 | DC 치우침 ≤ ±0.01 |
+| fake | 실패 | (파일 소리) 시험용 가짜 fal 응답으로 만든 파일이 아님 |
+| file | 실패 | (파일 소리) 묶음 옆 `.files/`에 고른 파일이 있음 |
+| lufs | 주의 | (파일 소리) 크기 목표까지 올렸음 (피크 -1 dBFS 때문에 멈췄으면 주의) |
 | seam_step | 실패 | (루프) 끝 → 처음에서 파형이 꺾이는 정도(2차 차분)가 루프 안에서 가장 크게 꺾이는 곳의 2배 이하. 루프는 cut_end·lead_in을 보지 않습니다 |
 | seam | 실패 | (루프) 한 바퀴 더 돌린 소리와의 최대 차이 ≤ 1e-4. 넘으면 필터 울림이나 층의 꼬리가 한 바퀴보다 깁니다 |
 | repro | 실패 | (`sfx_check`) 같은 레시피로 다시 구운 WAV 해시가 같음 |
@@ -289,8 +292,51 @@ engine.stop();                              // 0.05초에 걸쳐 끔. stop(초)
 | `listen.html` | 더블클릭으로 여는 듣기 페이지: 소리마다 "웹 합성"과 "구운 파일" 단추. 루프는 켜기/끄기이고 매개변수마다 막대가 있습니다 |
 | `overview.png`, `report.json` | 그림, 소리별 잰 값·검사·해시 |
 
-## MCP 도구 (makerhub/server.ts, 모두 무료)
-`instrument_list`, `song_list`, `song_sketch`, `song_save`, `song_get`, `song_variant`, `song_make`(워커 스레드, 취소 가능), `song_check`(워커 스레드), `sound_add`, `sfx_make`, `sfx_check`(둘 다 워커 스레드).
+## fal.ai로 만든 효과음 (src/node/falsfx.js)
+레시피 합성은 단순한 소리(동전·호루라기)에는 맞지만 때리기·물·동물 울음은 질이 아쉬워서, fal.ai 효과음 모델로 실제 같은 소리 파일을 받아 고릅니다(2026-12-11 결정). 흐름은 **후보 뽑기(돈이 듦) → 듣고 고르기 → 다듬기 → 효과음 묶음**입니다.
+
+### 후보 뽑기
+- **키:** `TuneSmith/.env`의 `FAL_KEY=...` → 없으면 환경 변수 `FAL_KEY`(MakerHub 설정이 넘겨 줌). 효과음 화면의 **fal 키** 창에서 넣고 지웁니다(`src/node/falkey.js`: `GET/POST/DELETE /api/fal-key`. `.env`의 그 줄만 바꾸고 다른 줄·주석·CRLF/LF는 그대로, 같은 폴더 임시 파일에 쓴 뒤 rename. 빈 값·빈칸·줄바꿈·따옴표·백틱·역슬래시·200자 초과는 거절, 키 모양은 따지지 않음. 응답은 `{source: "file"|"hub"|"", last4, hub}`로 끝 4자리(12자 이상일 때)만. `.env`에서 지웠는데 허브 값이 있으면 "지금은 MakerHub 설정의 키를 씁니다"). 남은 금액은 `GET /api/fal-balance`(fal 청구 API, 30초 캐시, `?fresh=1`; 키에 청구 정보 읽기 권한이 없으면 "이 키로는 잔액을 볼 수 없습니다"). 시험은 `TUNESMITH_ENV`로 가짜 `.env`를 씁니다. `.env`와 `.gen/`은 gitignore입니다. 키는 로그·job.json·화면·오류 문구에 쓰지 않습니다(오류 문구에 섞이면 `***`로 바꿈).
+- **호출:** fal 대기열(`https://queue.fal.run/<모델>`)에 넣고, 1.5초마다 상태를 보다가(5분까지) 결과를 받아 소리 파일을 내려받습니다. 인증은 `Authorization: Key <키>`이고, 소리 파일을 받을 때는 키를 보내지 않습니다.
+- **기록:** 뽑기 한 번 = `.gen/sfx/<날짜-시각-소리-4글자>/` 한 폴더. `job.json`에 소리 이름·묶음·모델·설명 글·길이·개수·예상 비용·요청마다 requestId와 보낸 입력, 후보마다 파일과 잰 값. 받은 원본(`cand_N.mp3` 등)과 ffmpeg로 풀어 둔 `cand_N.wav`(44.1 kHz 스테레오)가 같이 있습니다. 실패해도 폴더와 requestId가 남습니다(돈이 나갔을 수 있으니 같은 요청을 바로 다시 보내지 않습니다).
+- **모델**(입력·값은 각 모델의 fal 페이지와 OpenAPI 스키마에서 읽음, 2026-12-11):
+
+| 모델 | 길이 | 한 번에 여러 개 | 그 밖 | 예상 비용 |
+| --- | --- | --- | --- | --- |
+| `elevenlabs/sound-effects/v3` (기본) | 0.5~30초 | 아니요(개수만큼 따로 요청) | 루프, 설명 글 450자까지 | 1초 $0.002 |
+| `sonilo/v1.1/text-to-sound-effects` | 0.5~180초 | 아니요 | | 1초·1개 $0.0018 |
+| `mirelo-ai/sfx2.0/text-to-audio` | 0.1~600초 | `num_samples` 1~4 | 빼고 싶은 소리 | 1초·1개 $0.015 (12-13까지 할인가 $0.010, 예상은 정가) |
+| `fal-ai/stable-audio-3/small/sfx/text-to-audio` | 1~120초 | 아니요 | 빼고 싶은 소리 | 1개 $0.0206 |
+
+  표에 없는 모델 이름도 씁니다. 입력은 `{ prompt, duration }`으로 보내고, 결과에서 `audios[]` → `audio[]` → `audio` 순서로 소리 주소를 찾습니다. 예상 비용은 "모름"입니다.
+- **예상 비용**은 위 값으로 셉니다. 실제 금액은 fal 사용량 화면이 기준입니다. "쓴 돈"은 job.json의 예상 비용을 더한 값이고, 가짜 응답과 요청을 보내지 못한 작업은 뺍니다.
+- **시험:** 실제 fal.ai를 부르지 않습니다. `tools/fakefal.mjs`가 대기열 → 상태 → 결과 → 파일 받기를 흉내 내고(소리는 예시 레시피를 구운 WAV), 이렇게 만든 후보는 `fake: true`로 남습니다.
+
+### 고른 파일을 묶음에 (형식 3, src/node/sfxfiles.js, src/sfx/clip.js)
+레시피 층이 파일을 가리키게 하지 않고, **소리에 `files` 칸**을 둡니다. 소리 이름·`play(name, { to, params })`·묶음 한 파일이 그대로라 게임의 `audio.sfx(이름)` 길이 바뀌지 않고, 합성 소리와 파일 소리가 한 묶음에 섞입니다.
+```json
+"punch": { "group": "사람",
+  "files": [{ "src": "punch/20261211-101500-punch-a1b2_1.wav", "trim": [0.005, 0.2], "fadeIn": 0.002, "fadeOut": 0.03, "lufs": -18,
+              "from": { "model": "elevenlabs/sound-effects/v3", "prompt": "a heavy punch on a leather bag", "requestId": "…", "date": "2026-12-11", "job": "…", "n": 1 } }],
+  "vary": { "pitch": 60, "gain": 1.5 },
+  "gen": { "prompt": "…", "seconds": 1, "model": "elevenlabs/sound-effects/v3", "count": 2 },
+  "layers": [ … 예전 합성 층(있으면 남겨 둠) … ] }
+```
+| 칸 | 뜻 |
+| --- | --- |
+| `files` | 고른 파일 1~8개. `src`는 묶음 옆 `<묶음>.files/` 안의 상대 경로(후보를 풀어 둔 WAV 원본 그대로). `trim` [시작, 끝]초, `fadeIn`·`fadeOut` 초(반 코사인), `lufs` 크기 목표(-40~-6, 짧은 소리는 게이트 없는 K-가중 평균으로 잼). `from`은 출처로 `model`·`prompt`·`requestId`·`date`가 꼭 있어야 합니다 |
+| `vary` | 번갈아 낼 때 흔들기: `pitch` 센트(재생 속도로 바꿈, 0~1200), `gain` dB(0~12). 고를 때 없으면 { 60, 1.5 } |
+| `group` | 갈래(에디터 목록을 나눔) |
+| `gen` | 후보 뽑기 설정(설명 글·길이·모델·개수). 에디터가 저장해 둡니다 |
+
+- `files`가 있으면 **파일이 우선**입니다. 합성 층(`layers`)은 비교(후보 0번)와 파일을 못 받았을 때의 대신으로 남겨 둘 수 있습니다. `files`만 있는 소리도 됩니다. 파일 소리는 한 번짜리만 됩니다(`loop`와 같이 못 씀).
+- **다듬기**(`processClip`): 자르기 → 페이드 → 크기 맞추기. 크기를 올리다 샘플 피크가 -1 dBFS를 넘으면 거기서 멈추고 검사에 `lufs` 주의를 냅니다(때리는 소리처럼 피크가 큰 소리는 -16 LUFS까지 못 올라가는 일이 흔합니다). 원본은 그대로 두고 구울 때마다 다시 다듬으니, 같은 설정이면 같은 샘플이 나옵니다.
+- **굽기**(`sfx_make`): 파일 소리는 고른 파일마다 `<소리>_<번호>.wav`(`.ogg`)를 굽고, `sources.json`에 출처를 모읍니다. 시험용 가짜 응답으로 만든 파일(`from.fake`)은 `fake` 검사에서 실패라 게임 묶음에 못 들어갑니다. `sfx_check`는 파일 소리를 다시 다듬지 않고(원본이 결과 폴더에 없음) 소리 검사만 합니다.
+- **재생 모듈:** `createSfx(ctx, bank, { base, ext })`가 파일 소리의 `base + <소리>_<번호> + ext`(기본 `.ogg`)를 받아 풀고, `sfx.ready`(Promise, 못 받은 것은 `failed`)로 알립니다. `play(name)`은 고른 파일을 차례로 번갈아 내고(1, 2, 1, 2 …), 음높이(재생 속도)·크기를 `vary` 안에서 흔듭니다. 흔드는 난수는 묶음 시드 + 소리 이름으로 정해진 흐름이라 같은 순서로 부르면 같습니다. `play(name, { vary: false })`는 흔들지 않습니다. 파일을 아직 못 받았으면 합성 층으로 내고, 층도 없으면 소리를 내지 않습니다(`null`).
+
+## MCP 도구 (makerhub/server.ts, sfx_generate만 유료)
+`instrument_list`, `song_list`, `song_sketch`, `song_save`, `song_get`, `song_variant`, `song_make`(워커 스레드, 취소 가능), `song_check`(워커 스레드), `sound_add`, `sfx_make`, `sfx_check`(둘 다 워커 스레드), `sfx_candidates`.
+유료: `sfx_generate`(fal.ai, `paid: true`). 허브 밖에서는 `PAID_ALLOWED=1`일 때만, 허브에서는 승인 번호가 맞을 때만 돌고, 키가 없으면 `missing_key`, 요청을 보낸 뒤의 실패는 `upstream_failed`(돈이 나갔을 수 있음)입니다. 결과에 `cost.estimate`와 후보 그림(`overview.png`)이 있습니다. 부탁하기(`TUNESMITH_ASK_SONG`)로 실행된 MCP에서는 거부합니다.
 결과는 MakerHub 약속대로 `outputs/makerhub/<작업>/result.json`과 `structuredContent`에 담고, 요약을 글로도 붙입니다.
 
 ## 에디터 (server/server.mjs + src/editor)
@@ -315,6 +361,20 @@ DAW(음악 편집기)와 같은 짜임입니다. 소리는 서버가 사운드�
 - 고치면 0.35초 뒤(음표 편집은 바로) 다시 연주합니다. 재생 중이면 같은 위치에서 새 소리로 바뀝니다. M/S는 다시 연주하지 않습니다: 연주는 늘 모든 트랙을 넣고 하고, M/S가 켜지면 트랙별 소리(스템, `/api/stems`, 곡 상태마다 한 번)를 받아 트랙마다 이득으로 켜고 끕니다. 트랙별 소리는 전체 곡과 같은 마스터 이득을 곱하지만 리미터는 거치지 않아, 합친 소리가 전체 곡과 조금 다를 수 있습니다(2026-12-08 측정: garden_stroll −49.5 dB, rock_band −40.1 dB, funk_groove −27.3 dB 차이). 내보내기는 곡의 mute를 넣고 다시 연주합니다.
 - A(전)/B(후): 처음 연주와 "B→A"로 고정한 것이 A. 템포가 달라 길이가 다르면 같은 비율 위치로 옮겨 비교합니다.
 - `songs/`가 바뀌면(에이전트가 `song_save`) SSE로 알려 화면이 따라가고, 바뀌기 전 소리는 A로 남습니다.
+
+### 효과음 화면 (src/editor/sfx.html·sfx.js·sfx.css, src/node/sfxstudio.js)
+곡 화면은 그대로 두고, 도구 막대 왼쪽의 **곡 / 효과음**으로 오갑니다(두 화면 모두 `.modes`). 색·글꼴·단추·SVG 아이콘·알림·부탁하기 칸은 곡 화면의 style.css를 그대로 쓰고, sfx.css는 이 화면에만 필요한 것을 더합니다.
+- **왼쪽 목록:** 묶음(`sfx/` 내 묶음, `examples/` 예시는 읽기만 → "내 묶음으로 복사")의 소리를 `group`으로 나눠 보이고, 이름만 보이고, 아직 소리가 하나도 없을 때만 `소리 없음`을 붙입니다. 후보만 있고 아직 묶음에 없는 소리는 "새 소리" 갈래에 보입니다.
+- **후보 뽑기 칸:** 설명 글·길이·모델(다른 fal 모델 이름도 됨)·개수, Mirelo는 빼고 싶은 소리. 단추에 예상 비용(`/api/sfx/estimate`). 누르면 `/api/sfx/generate`가 `generateSfx`를 하나씩만 돌리고 진행을 SSE `{type:"sfxgen"}`으로 알립니다. 설정은 소리의 `gen`에 저장됩니다. 키가 없거나 예시 묶음이면 단추가 꺼집니다.
+- **8비트 기본 뽑기 (`src/sfx/chip.js`, 돈 안 듦):** 모델 목록 맨 앞 "8비트 기본"(`tunesmith/chip`). 종류 10가지(동전·점프·파워업·레이저·때림·아픔·폭발·선택·성공·실패)마다 발진기(사각·삼각·톱니파)와 노이즈를 미끄러지는 음높이·짧은 엔벨로프로 엮어 레시피 층을 만듭니다. `chipSound(종류, 시드, 손잡이)`는 순수 JS이고 같은 값이면 같은 레시피입니다. 손잡이(`CHIP_KNOBS`): length 0.5~2배, pitch ±12반음, bright −1~1(저역 필터 ×4^b, 음수면 필터 없는 층에도 걸음), slide 0~2(미끄러짐 비율의 거듭제곱), wave auto·square·triangle·sawtooth(사인 층은 그대로). 기본값이면 손대지 않은 소리와 같습니다. 화면에서는 종류를 고르지 않고(2026-12-12 사용자 결정) 설명 글·소리 이름에서 `guessKind`로 짐작하며, 짐작할 말이 없으면 후보마다 종류를 무작위로 섞습니다. MCP `sfx_chip`은 `kind`를 줄 수 있습니다.
+- **같은 기록:** 8비트도 `POST /api/sfx/generate`(model `tunesmith/chip`)로 뽑고, 서버(`src/node/sfxexport.js`의 `generateChips`)가 fal과 같은 `.gen/sfx/<작업>/job.json` + `cand_N.wav`를 씁니다. 다른 점: estimate 0, requests 없음, 후보마다 `chip { kind, seed, knobs }`. 그래서 카드·버리기·다듬기(`pickCandidate`)·내려받기·MCP `sfx_candidates`·`sfx_pick`이 두 모델에 똑같이 돕니다. 묶음에 넣으면 출처 `from.note`에 종류·시드·손잡이가 적힙니다(형식은 그대로).
+- **내려받기:** 카드마다 WAV·OGG(받은 그대로), 다듬기 띠는 다듬은 소리(`GET /api/sfx/file?src=/.gen/sfx/…|/.cache/sfx/…&fmt`, 두 폴더 안의 `.wav`만). OGG는 ffmpeg(품질 6). 게임에 넣는 일은 화면에서 하지 않습니다(2026-12-11 사용자 결정: 어느 게임인지는 쓰는 쪽이 압니다).
+- **후보 카드:** 둘 다 같은 모양: ▶ 듣기(1~9 숫자 키) · WAV · OGG · 다듬기(`S`, `pickCandidate`) · 숨기기(`Del`, `job.json`에 표시만, "숨긴 것도 보기"로 다시 봄) · 지우기(`POST /api/sfx/delete`, `deleteCandidate`: 파일까지 지움. fal 소리는 확인창을 받고, 작업의 job.json은 요청 기록·쓴 돈 합계 때문에 남김. 돈이 들지 않은 작업은 후보가 다 지워지면 폴더째. 다듬기에 들어 있는 후보는 지우지 않음). 모델 이름 옆에 "무료" 또는 후보 하나의 예상 비용.
+- **다듬기 띠:** 고른 파일 탭, 원본 파형에서 양 끝 손잡이를 끌어 자르기, 처음·끝 페이드, 크기(LUFS), 흔들기(음높이 ±센트, 크기 ±dB). 바꿀 때마다 서버가 `processClip`으로 다듬은 WAV를 `.cache/sfx/<묶음>/`에 쓰고 길이·LUFS·피크·검사 문제를 돌려줍니다. 8비트 파일이면 **8비트 손잡이** 줄이 더 보이고, 바꾸면 `POST /api/sfx/chip/tune`(`tuneChip`)이 같은 종류·시드로 다시 구워 후보 WAV와 묶음 옆 복사본을 바꾼 뒤 다시 들려줍니다. **비슷하게 더**: 8비트는 `like { kind, seed, knobs }`로 손잡이만 조금씩 흔든 후보(무료), fal은 같은 설명 글·모델·길이로 다시 뽑기(돈이 듦, 단추에 예상 비용).
+- **위쪽:** fal 키 단추(없음 / 남은 금액 또는 있음 / 가짜, 누르면 키 창), 쓴 돈(이 묶음·오늘, 예상 비용 합, 가짜 제외).
+- **부탁하기:** 같은 `Ask`를 `mode: "sfx"`로 따로 둡니다. 도구 없이(`--tools ""`) 실행해 `<prompt>…</prompt>`(필요하면 `<seconds>`)로 새 설명 글을 받고, 화면은 "설명 글에 넣기" 단추만 줍니다. 다시 뽑기는 사람이 누릅니다.
+- 다른 사이트에서 온 요청: 모든 요청은 Host가 이 PC 이름(localhost·127.0.0.1·[::1])이어야 하고(DNS 리바인딩 막기), GET·HEAD가 아닌 요청은 서버 맨 앞에서 `fromElsewhere`로 한 번 더 봅니다(Origin이 있으면 이 서버 주소와 같아야 하고 `null`도 거절, `Sec-Fetch-Site: cross-site` 거절, Origin 없는 curl·에이전트 호출은 받음). `/.gen/sfx/`는 후보 소리 파일만 주고 `job.json`은 주지 않습니다.
+- 시험: `TUNESMITH_FAKE_FAL=1`이면 가짜 fal로 돕니다(돈 안 듦, 위쪽에 "가짜 fal" 표시). `TUNESMITH_GEN`·`TUNESMITH_SFX`·`TUNESMITH_GAMES`로 후보·묶음·게임 목록을 다른 폴더에 둘 수 있습니다.
 
 ### 부탁하기 (server/ask.mjs)
 에디터 오른쪽 "✦ 부탁하기" 칸에 평소 말로 적으면, 이 PC에 설치·로그인된 Claude Code(`claude -p`)를 부탁 한 번마다 실행합니다. MapSmith·FXSmith의 "부탁" 칸과 같은 방식입니다.

@@ -33,6 +33,13 @@ const rules = (name) => `당신은 TuneSmith 에디터의 "부탁하기" 칸에�
 - song_save의 악보 검사(problems)가 깨끗해질 때까지 고칩니다. 소리를 눈으로 확인해야 할 큰 변화면 song_make {name: "${name}", ogg: false}로 한 번 연주하고 overview.png를 Read로 봅니다. 작은 고침이면 연주하지 않아도 됩니다(사람이 에디터에서 바로 듣습니다).
 - 기존 곡·게임 음악의 멜로디나 화성 진행을 그대로 옮기지 않습니다. "○○처럼" 부탁이면 장르와 느낌만 살린 새 곡으로 만듭니다.
 - 마지막 답은 쉬운 존댓말 두세 문장입니다. 무엇을 어떻게 바꿨는지(악기, 템포, 분위기, 구간)를 말하고, 파일 이름·도구 이름·코드는 말하지 않습니다. 소리가 좋은지는 사람이 듣고 정한다는 것을 기억합니다.`;
+// 효과음 화면의 부탁하기: 말로 고치면 fal.ai에 보낼 설명 글을 고쳐 줍니다. 도구는 쓰지 않고(파일·돈 모두 안 건드림), 다시 뽑는 것은 사람이 누릅니다.
+export const sfxRules = (sound, info = {}) => `당신은 TuneSmith 에디터 효과음 화면의 "부탁하기" 칸입니다. 사람이 게임 효과음 "${sound}"을(를) 말로 설명하거나 고쳐 달라고 하면, fal.ai 효과음 모델(${info.model || "ElevenLabs Sound Effects"})에 보낼 설명 글을 새로 씁니다.
+- 지금 설명 글: ${info.prompt ? JSON.stringify(info.prompt) : "(아직 없음)"} · 길이 ${info.seconds ?? "?"}초${info.note ? ` · 소리 메모: ${info.note}` : ""}
+- 설명 글은 영어 한두 문장으로 씁니다(모델이 영어를 잘 알아듣습니다). 무엇이 무엇에 어떻게 부딪히거나 나는지, 재질, 세기, 공간(가까이·실내·실외·울림), 길이감(짧고 건조하게 등)을 구체적으로 적고, 음악·말소리·배경 소음이 섞이지 않게 "no music"처럼 적습니다. ${info.promptMax ? `${info.promptMax}자를 넘지 않습니다.` : ""}
+- 부탁이 지금 글을 조금 고치는 것이면 나머지는 살립니다. 다른 게임이나 영화의 소리를 그대로 따라 하라는 부탁이면 그 느낌만 말로 풀어 씁니다.
+- 길이를 바꾸는 게 좋겠으면 초를 숫자로 제안합니다.
+- 대답 모양: 첫 줄에 <prompt>새 설명 글</prompt>, 길이를 바꾸자면 다음 줄에 <seconds>숫자</seconds>, 그다음 쉬운 존댓말 한두 문장으로 무엇을 바꿨는지. 후보를 뽑는 것은 돈이 들어서 사람이 "후보 뽑기"를 누른다는 것을 기억합니다.`;
 const NEW_SONG = (name) => `(새 곡입니다. 아직 "${name}"은 없습니다. 부탁에서 분위기 말을 뽑아 song_sketch {mood, seed: 1, save: "${name}"}로 초안을 만들고, 부탁에 맞게 제목·템포·악기·구간을 고친 뒤 멜로디를 써서 song_save로 저장합니다. 사운드폰트는 사람이 따로 말하지 않으면 초안 그대로 둡니다.)`;
 
 export function findClaude() {
@@ -49,19 +56,26 @@ export function findClaude() {
 }
 
 // 다른 웹 페이지가 방문자의 브라우저를 통해 여기서 일을 시키지 못하게 합니다.
+//   Host: 이 PC 이름만(DNS 리바인딩 막기). Origin이 있으면 바로 이 서버 주소여야 하고("null"도 거절),
+//   브라우저가 "다른 사이트에서 온 요청"(Sec-Fetch-Site: cross-site)이라고 알리면 거절합니다.
+//   Origin이 없는 요청(curl, 에이전트)은 받습니다. 브라우저는 다른 사이트의 POST에 늘 Origin을 붙입니다.
+export const badHost = (req) => !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(req.headers.host || "");
 export function fromElsewhere(req) {
   const host = req.headers.host || "", origin = req.headers.origin;
-  return !/^(localhost|127\.0\.0\.1):\d+$/.test(host) || (!!origin && origin !== `http://${host}`);
+  if (badHost(req)) return true;
+  if (req.headers["sec-fetch-site"] === "cross-site") return true;
+  return origin !== undefined && origin !== `http://${host}`;
 }
 
 // job: { running, doing, song, messages: [{ who: "me" | "claude", text }], error }
 export class Ask {
-  constructor(root, { onChange = () => {} } = {}) { Object.assign(this, { root, onChange }); this.clear(); }
+  constructor(root, { onChange = () => {}, mode = "song" } = {}) { Object.assign(this, { root, onChange, mode }); this.clear(); }
   clear() { this.job = { running: false, doing: "", song: null, messages: [], error: null }; this.session = null; }
   state() { return { available: !!findClaude(), ...this.job, seconds: this.job.running ? Math.round((Date.now() - this.startedAt) / 1000) : 0 }; }
 
-  // name: 고칠(또는 새로 만들) 곡 이름. 지난번과 다른 곡이면 새 대화를 시작합니다.
-  start(text, name, isNew = false, game = "") {
+  // name: 고칠(또는 새로 만들) 곡 이름(효과음이면 "묶음/소리"). 지난번과 다른 곡이면 새 대화를 시작합니다.
+  // sfx: 효과음 화면이면 { sound, prompt, seconds, model, promptMax, note }
+  start(text, name, isNew = false, game = "", sfx = null) {
     if (this.child) throw new Error("앞의 부탁을 아직 만드는 중입니다");
     const exe = findClaude();
     if (!exe) throw new Error("이 PC에서 Claude를 찾지 못했습니다");
@@ -72,7 +86,9 @@ export class Ask {
     job.messages.push({ who: "me", text });
     Object.assign(job, { running: true, doing: "부탁을 읽는 중", error: null, stopped: false });
     const mcp = { mcpServers: { tunesmith: { command: process.execPath, args: [path.join(this.root, "makerhub", "server.ts")], env: { TUNESMITH_ASK_SONG: name, ...(game ? { TUNESMITH_ASK_GAME: game } : {}) } } } };
-    const args = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default", "--setting-sources", "project",
+    const args = this.mode === "sfx"
+      ? ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default", "--setting-sources", "project", "--tools", "", "--strict-mcp-config", "--append-system-prompt", sfxRules(sfx?.sound || name, sfx || {})]
+      : ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default", "--setting-sources", "project",
       "--tools", "Read,Glob,Grep,WebSearch,WebFetch", "--allowedTools", TOOLS.join(","),
       "--strict-mcp-config", "--mcp-config", JSON.stringify(mcp), "--append-system-prompt", rules(name)];
     if (this.session) args.push("--resume", this.session);
@@ -80,7 +96,7 @@ export class Ask {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/i.test(k)));
     const child = this.child = spawn(exe, args, { cwd: this.root, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     child.stdin.on("error", () => {});
-    child.stdin.end(isNew ? `${NEW_SONG(name)}\n\n${text}` : text);
+    child.stdin.end(this.mode === "sfx" ? `(지금 설명 글: ${JSON.stringify(sfx?.prompt || "")}, 길이 ${sfx?.seconds ?? "?"}초)\n\n${text}` : isNew ? `${NEW_SONG(name)}\n\n${text}` : text);
     let buf = "", err = "", reply = "", failed = false;
     child.stderr.setEncoding("utf8").on("data", (d) => { err = (err + d).slice(-1500); });
     child.stdout.setEncoding("utf8").on("data", (d) => {
@@ -96,7 +112,12 @@ export class Ask {
     const end = (error) => {
       if (this.child !== child) return;
       this.child = null;
-      if (reply && !error) job.messages.push({ who: "claude", text: reply });
+      if (reply && !error) {
+        // 효과음: <prompt>…</prompt>와 <seconds>…</seconds>를 뽑아 화면이 설명 글 칸에 넣게 합니다
+        const p = /<prompt>([\s\S]*?)<\/prompt>/.exec(reply), s = /<seconds>\s*([\d.]+)\s*<\/seconds>/.exec(reply);
+        const said = reply.replace(/<prompt>[\s\S]*?<\/prompt>/, "").replace(/<seconds>[\s\S]*?<\/seconds>/, "").trim();
+        job.messages.push({ who: "claude", text: said || reply, ...(p ? { prompt: p[1].trim() } : {}), ...(s ? { seconds: Number(s[1]) } : {}) });
+      }
       Object.assign(job, { running: false, doing: "", error });
       this.onChange();
     };

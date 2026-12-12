@@ -11,6 +11,8 @@
   <defs>
     <linearGradient id="g-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#3ec7ff"/></linearGradient>
   </defs>
+  <symbol id="i-mode-song" viewBox="0 0 24 24"><path d="M9 17.5V6.5l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/><path d="M9 10l10-2"/></symbol>
+  <symbol id="i-mode-sfx" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
@@ -55,6 +57,10 @@
 
 <header id="toolbar">
   <div class="grp brand"><svg class="i logo"><use href="#i-logo"/></svg><span>TuneSmith</span></div>
+  <nav class="grp seg modes" aria-label="곡 / 효과음">
+    <a href="index.html" class="on" aria-current="page" title="곡 만들기 화면"><svg class="i"><use href="#i-mode-song"/></svg><span>곡</span></a>
+    <a href="sfx.html" title="효과음 화면: 8비트(무료)나 fal.ai로 뽑아 WAV·OGG로 내려받기"><svg class="i"><use href="#i-mode-sfx"/></svg><span>효과음</span></a>
+  </nav>
   <div class="grp file">
     <select id="songSel" title="곡 고르기"></select>
     <button id="newBtn" class="icon" title="분위기로 새 곡 초안"><svg class="i"><use href="#i-plus"/></svg></button>

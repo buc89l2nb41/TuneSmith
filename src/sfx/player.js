@@ -1,4 +1,5 @@
-// TuneSmith 효과음 재생 모듈: 레시피(*.sfx.json)를 Web Audio로 그대로 합성해 냅니다. 소리 파일이 필요 없습니다.
+// TuneSmith 효과음 재생 모듈: 레시피(*.sfx.json)를 Web Audio로 그대로 합성해 냅니다. 합성 소리에는 소리 파일이 필요 없습니다.
+// 고른 효과음 파일(files)이 있는 소리는 그 파일들(<소리>_1.ogg, <소리>_2.ogg …)을 번갈아 내고, 음높이·크기를 조금씩 흔듭니다(vary).
 // 의존하는 것이 없는 ES 모듈 하나입니다. sfx_make가 결과 폴더에 tunesmith-sfx.js로 같이 냅니다.
 //
 //   import { createSfx } from "./tunesmith-sfx.js";
@@ -9,11 +10,15 @@
 //   engine.set({ speed: 12, throttle: 1 });              // 매개변수를 따라 음높이·필터·크기가 부드럽게 바뀜
 //   engine.stop();
 //
+//   const sfx = createSfx(ctx, bank, { base: "/sfx/street/" });  // 파일 소리: base + <소리>_<번호> + ext(기본 .ogg)
+//   await sfx.ready;                                     // 파일을 다 받으면 끝남(받기 전에는 합성 층이 있으면 그것으로, 없으면 소리 없음)
+//   sfx.play("punch");                                   // 고른 파일을 차례로 번갈아, vary만큼 흔들어 냄
+//
 // 굽는 쪽(src/sfx/synth.js)이 이 파일의 난수·노이즈·기본값·매개변수 계산을 가져다 써서, 구운 파일과 같은 레시피 해석을 합니다.
 // 노이즈는 시드로 만들어 구운 파일과 같은 샘플입니다. 오실레이터 파형표와 필터는 브라우저 구현을 따르므로
 // 구운 파일과 비트 단위로 같지는 않습니다(잰 값이 같은지는 sfx_check {web: true}로 봅니다).
 
-export const SFX_FORMAT = 2;
+export const SFX_FORMAT = 3;
 export const SR = 44100;
 export const OSC = ["sine", "triangle", "square", "sawtooth"];
 export const NOISE = ["white", "pink", "brown"];
@@ -91,7 +96,9 @@ export function layerOf(l, params = {}, sound = null) {
     lfo: l.lfo ? { to: l.lfo.to, rate: bind(l.lfo.rate, params), depth: bind(l.lfo.depth, params) } : null,
   };
 }
-export const soundSeconds = (s) => s.seconds ?? Math.max(...s.layers.map((l) => (l.at ?? 0) + l.dur));
+export const soundSeconds = (s) => s.seconds ?? (s.layers ? Math.max(...s.layers.map((l) => (l.at ?? 0) + l.dur)) : 0);
+/** 파일 소리의 구운 파일 이름(확장자 없이): <소리>_1, <소리>_2 … */
+export const fileNames = (name, sound) => (sound.files || []).map((_, k) => `${name}_${k + 1}`);
 
 function automate(param, v, T, scale = 1) {
   const p = points(v);
@@ -111,9 +118,41 @@ function automate(param, v, T, scale = 1) {
 /**
  * @param ctx AudioContext 또는 OfflineAudioContext
  * @param bank *.sfx.json 내용
+ * @param o { base(파일 소리 주소 앞부분), ext(기본 ".ogg"), fetch, buffers({ 소리: [AudioBuffer] }: 이미 가진 것) }
  */
-export function createSfx(ctx, bank) {
+export function createSfx(ctx, bank, o = {}) {
   const noise = new Map();
+  // 파일 소리: 받아서 풀어 둔 AudioBuffer, 번갈아 낼 차례, 흔들기 난수(묶음 시드 + 소리 이름으로 정해진 흐름)
+  const buffers = { ...(o.buffers || {}) }, turn = {}, rng = {};
+  const fetchFn = o.fetch || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
+  const failed = [];
+  const loads = [];
+  for (const [name, s] of Object.entries(bank.sounds)) {
+    if (!s.files || buffers[name] || !fetchFn) continue;
+    loads.push(Promise.all(fileNames(name, s).map((f) => fetchFn(`${o.base ?? ""}${f}${o.ext ?? ".ogg"}`)
+      .then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.arrayBuffer(); })
+      .then((d) => ctx.decodeAudioData(d))))
+      .then((list) => { buffers[name] = list; })
+      .catch((e) => { failed.push(`${name}: ${e.message}`); }));
+  }
+  const ready = Promise.all(loads).then(() => ({ failed }));
+  /** -1~1 난수 (소리마다 따로 도는 시드 흐름: 같은 순서로 부르면 같은 흔들림) */
+  const wobble = (name) => (rng[name] ??= mulberry32(((Number(bank.seed) || 0) >>> 0) ^ hashString(`vary/${name}`)))() * 2 - 1;
+
+  /** 파일 소리 한 번: 차례대로 번갈아, vary만큼 음높이(재생 속도)·크기를 흔듭니다 */
+  function playFile(name, sound, T0, out, opt) {
+    const list = buffers[name], k = (turn[name] ?? 0) % list.length;
+    turn[name] = k + 1;
+    const src = ctx.createBufferSource();
+    src.buffer = list[k];
+    const pitch = opt.vary === false ? 0 : (sound.vary?.pitch ?? 0) * wobble(name);
+    const gainDb = opt.vary === false ? 0 : (sound.vary?.gain ?? 0) * wobble(name);
+    src.playbackRate.value = 2 ** (pitch / 1200);
+    out.gain.value *= 10 ** (gainDb / 20);
+    src.connect(out);
+    src.start(T0);
+    return { sources: [src], file: k + 1, pitch, gainDb };
+  }
   function noiseBuffer(name, i, kind, dur) {
     const key = `${name}/${i}`;
     if (!noise.has(key)) {
@@ -168,17 +207,19 @@ export function createSfx(ctx, bank) {
     return srcs;
   }
 
-  /** 한 번짜리. @param o { to, delay(초), when(ctx 시각), gain, params } @returns { stop() } */
+  /** 한 번짜리. @param o { to, delay(초), when(ctx 시각), gain, params, vary(false면 흔들지 않음) } @returns { stop(), file?(낸 파일 번호) } */
   function play(name, o = {}) {
     const sound = bank.sounds[name];
-    if (!sound) return null;
+    if (!sound || (!sound.layers && !buffers[name]?.length)) return null;
     const T0 = o.when ?? ctx.currentTime + (o.delay ?? 0), params = paramValues(sound, o.params);
     const out = ctx.createGain();
     out.gain.value = (sound.gain ?? 1) * (o.gain ?? 1);
     out.connect(o.to || ctx.destination);
     const sources = [];
-    sound.layers.forEach((raw, i) => { const l = layerOf(raw, params, sound); sources.push(...startLayer(name, i, l, T0 + l.at, out)); });
-    return { stop() { for (const s of sources) { try { s.stop(); } catch { /* 이미 끝남 */ } } out.disconnect(); } };
+    let info = null;
+    if (buffers[name]?.length) { info = playFile(name, sound, T0, out, o); sources.push(...info.sources); }
+    else sound.layers.forEach((raw, i) => { const l = layerOf(raw, params, sound); sources.push(...startLayer(name, i, l, T0 + l.at, out)); });
+    return { ...(info ? { file: info.file, pitch: info.pitch, gainDb: info.gainDb } : {}), stop() { for (const s of sources) { try { s.stop(); } catch { /* 이미 끝남 */ } } out.disconnect(); } };
   }
 
   /**
@@ -188,7 +229,7 @@ export function createSfx(ctx, bank) {
    */
   function voice(name, o = {}) {
     const sound = bank.sounds[name];
-    if (!sound) return null;
+    if (!sound || !sound.layers) return null;
     const T0 = o.when ?? ctx.currentTime, sec = sound.seconds;
     let params = paramValues(sound, o.params);
     const out = ctx.createGain();
@@ -222,5 +263,5 @@ export function createSfx(ctx, bank) {
     };
   }
 
-  return { play, voice, names: Object.keys(bank.sounds), seconds: (name) => soundSeconds(bank.sounds[name]) };
+  return { play, voice, ready, names: Object.keys(bank.sounds), seconds: (name) => (buffers[name]?.length ? Math.max(...buffers[name].map((b) => b.duration)) : soundSeconds(bank.sounds[name])) };
 }

@@ -87,3 +87,16 @@ export function truePeak(x, wrap = false) {
 }
 
 export const db = (v) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
+
+/**
+ * 짧은 소리도 재는 라우드니스(LUFS): 0.4초 이상이면 통합 라우드니스(게이트 있음),
+ * 더 짧으면 게이트 없이 K-가중 평균 에너지로 잽니다(효과음 크기 맞추기용).
+ */
+export function clipLoudness(L, R, fs) {
+  if (L.length >= 0.4 * fs) return integratedLufs(L, R, fs);
+  const kl = kWeight(L, fs), kr = kWeight(R, fs);
+  let s = 0;
+  for (let i = 0; i < kl.length; i++) s += kl[i] * kl[i] + kr[i] * kr[i];
+  const ms = s / Math.max(1, kl.length);
+  return ms > 0 ? -0.691 + 10 * Math.log10(ms) : -Infinity;
+}

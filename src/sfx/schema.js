@@ -1,8 +1,9 @@
 // 효과음 레시피(*.sfx.json) 형식 검사. 순수 JS.
 // 한 파일 = 소리 묶음: { format, kind: "sfx", title, seed, sounds: { 이름: { gain?, seconds?, loop?, params?, bake?, layers: [...] } } }
+// 형식 3: 소리에 files(고른 효과음 파일과 다듬기·출처), vary(번갈아 낼 때 음높이·크기 흔들기), group(갈래), gen(후보 뽑기 설정)
 import { SFX_FORMAT, OSC, NOISE, FILTERS, LFO_TO, points, isBinding } from "./player.js";
 
-export const LIMITS = { sounds: 64, layers: 32, points: 64, seconds: [0.02, 10], loopSeconds: [0.25, 60], params: 8, bake: 12 };
+export const LIMITS = { sounds: 64, layers: 32, points: 64, seconds: [0.02, 10], loopSeconds: [0.25, 60], params: 8, bake: 12, files: 8, fileSeconds: 30 };
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const KINDS = ["step", "lin", "exp", "target"];
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -53,7 +54,50 @@ function checkValue(v, where, errs, opt = {}) {
 }
 
 const LAYER_KEYS = ["src", "at", "dur", "freq", "detune", "gain", "filters", "pan", "lfo", "note"];
-const SOUND_KEYS = ["layers", "gain", "seconds", "loop", "params", "bake", "note"];
+const SOUND_KEYS = ["layers", "gain", "seconds", "loop", "params", "bake", "note", "files", "vary", "group", "gen"];
+const FILE_KEYS = ["src", "trim", "fadeIn", "fadeOut", "lufs", "from"];
+const FROM_KEYS = ["model", "prompt", "requestId", "date", "job", "n", "seconds", "fake", "note"];
+const GEN_KEYS = ["prompt", "seconds", "model", "count", "negative", "loop"];
+
+/** 고른 효과음 파일들(files)·흔들기(vary)·갈래(group)·뽑기 설정(gen) 검사 */
+function checkFiles(s, w, errs) {
+  if (s.group !== undefined && !(typeof s.group === "string" && s.group.length <= 24)) errs.push(`${w}.group: 24자까지의 글이어야 합니다`);
+  if (s.gen !== undefined) {
+    if (!s.gen || typeof s.gen !== "object" || Array.isArray(s.gen)) errs.push(`${w}.gen: 객체여야 합니다`);
+    else {
+      unknown(s.gen, GEN_KEYS, `${w}.gen`, errs);
+      if (s.gen.prompt !== undefined && typeof s.gen.prompt !== "string") errs.push(`${w}.gen.prompt: 글이어야 합니다`);
+      if (s.gen.seconds !== undefined && !(num(s.gen.seconds) && s.gen.seconds > 0 && s.gen.seconds <= 600)) errs.push(`${w}.gen.seconds: 0보다 크고 600 이하여야 합니다`);
+      if (s.gen.count !== undefined && !(Number.isInteger(s.gen.count) && s.gen.count >= 1 && s.gen.count <= 4)) errs.push(`${w}.gen.count: 1~4여야 합니다`);
+    }
+  }
+  if (s.vary !== undefined) {
+    if (!s.vary || typeof s.vary !== "object" || Array.isArray(s.vary)) errs.push(`${w}.vary: { pitch(센트), gain(dB) } 객체여야 합니다`);
+    else {
+      unknown(s.vary, ["pitch", "gain"], `${w}.vary`, errs);
+      if (s.vary.pitch !== undefined && !(num(s.vary.pitch) && s.vary.pitch >= 0 && s.vary.pitch <= 1200)) errs.push(`${w}.vary.pitch: 0~1200센트여야 합니다`);
+      if (s.vary.gain !== undefined && !(num(s.vary.gain) && s.vary.gain >= 0 && s.vary.gain <= 12)) errs.push(`${w}.vary.gain: 0~12 dB여야 합니다`);
+    }
+  }
+  if (s.files === undefined) return;
+  if (!Array.isArray(s.files) || !s.files.length || s.files.length > LIMITS.files) { errs.push(`${w}.files: 고른 파일 목록(1~${LIMITS.files}개)이어야 합니다`); return; }
+  if (s.loop === true) errs.push(`${w}: 고른 효과음 파일(files)은 한 번짜리만 됩니다 (loop와 같이 쓰지 않습니다)`);
+  s.files.forEach((f, i) => {
+    const fw = `${w}.files[${i}]`;
+    if (!f || typeof f !== "object" || Array.isArray(f)) { errs.push(`${fw}: 객체여야 합니다`); return; }
+    unknown(f, FILE_KEYS, fw, errs);
+    if (typeof f.src !== "string" || !/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,160}$/.test(f.src) || f.src.includes("..")) errs.push(`${fw}.src: 묶음 옆 <묶음>.files/ 폴더 안의 상대 경로여야 합니다`);
+    if (f.trim !== undefined && !(Array.isArray(f.trim) && f.trim.length === 2 && num(f.trim[0]) && num(f.trim[1]) && f.trim[0] >= 0 && f.trim[1] > f.trim[0] && f.trim[1] <= LIMITS.fileSeconds)) errs.push(`${fw}.trim: [시작초, 끝초] (0 ≤ 시작 < 끝 ≤ ${LIMITS.fileSeconds})여야 합니다`);
+    for (const k of ["fadeIn", "fadeOut"]) if (f[k] !== undefined && !(num(f[k]) && f[k] >= 0 && f[k] <= 2)) errs.push(`${fw}.${k}: 0~2초여야 합니다`);
+    if (f.lufs !== undefined && f.lufs !== null && !(num(f.lufs) && f.lufs >= -40 && f.lufs <= -6)) errs.push(`${fw}.lufs: -40~-6 LUFS여야 합니다`);
+    if (!f.from || typeof f.from !== "object" || Array.isArray(f.from)) errs.push(`${fw}.from: 출처 { model, prompt, requestId, date }가 필요합니다`);
+    else {
+      unknown(f.from, FROM_KEYS, `${fw}.from`, errs);
+      for (const k of ["model", "prompt", "date"]) if (typeof f.from[k] !== "string" || !f.from[k]) errs.push(`${fw}.from.${k}: 출처를 적어야 합니다 (모델, 설명 글, 날짜)`);
+      if (typeof f.from.requestId !== "string") errs.push(`${fw}.from.requestId: fal 요청 번호를 적어야 합니다`);
+    }
+  });
+}
 const BANK_KEYS = ["format", "kind", "title", "seed", "sounds", "note"];
 const unknown = (obj, keys, where, errs) => { for (const k of Object.keys(obj)) if (!keys.includes(k)) errs.push(`${where}: 모르는 칸 "${k}" (쓸 수 있는 칸: ${keys.join(", ")})`); };
 
@@ -139,7 +183,11 @@ export function readBank(json) {
     unknown(s, SOUND_KEYS, w, errs);
     if (s.gain !== undefined && !(num(s.gain) && s.gain > 0 && s.gain <= 8)) errs.push(`${w}.gain: 0보다 크고 8 이하여야 합니다`);
     if (s.loop !== undefined && typeof s.loop !== "boolean") errs.push(`${w}.loop: true 또는 false여야 합니다`);
-    if (!Array.isArray(s.layers) || !s.layers.length) { errs.push(`${w}.layers: 층이 하나 이상 있어야 합니다`); continue; }
+    const before0 = errs.length;
+    checkFiles(s, w, errs);
+    if (s.files !== undefined && s.layers === undefined) continue;
+    if (errs.length > before0 && s.files !== undefined) continue;
+    if (!Array.isArray(s.layers) || !s.layers.length) { errs.push(`${w}.layers: 층이 하나 이상 있어야 합니다 (고른 효과음 파일만 쓰면 files)`); continue; }
     if (s.layers.length > LIMITS.layers) errs.push(`${w}.layers: 층이 ${s.layers.length}개입니다 (${LIMITS.layers}개까지)`);
     const before = errs.length;
     const params = checkParams(s, w, errs);

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuneSmith — 효과음</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="sfx.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b7bff'/%3E%3Cstop offset='1' stop-color='%2338c3ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='%23161a22'/%3E%3Cpath d='M9 17.5V6l11-2.5v11.5' stroke='url(%23g)' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='6.5' cy='17.5' r='2.8' fill='url(%23g)'/%3E%3Ccircle cx='17.5' cy='15' r='2.8' fill='url(%23g)'/%3E%3C/svg%3E">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#3ec7ff"/></linearGradient>
+  </defs>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M9 17.5V6l11-2.5v11.5" stroke="url(#g-brand)"/><circle cx="6.5" cy="17.5" r="2.8" fill="url(#g-brand)" stroke="none"/><circle cx="17.5" cy="15" r="2.8" fill="url(#g-brand)" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5z" fill="currentColor"/><path d="M19 15.5c.2 1.7 1 2.5 2.5 2.7-1.5.2-2.3 1-2.5 2.8-.2-1.8-1-2.6-2.5-2.8 1.5-.2 2.3-1 2.5-2.7z" fill="currentColor"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-game" viewBox="0 0 24 24"><path d="M7 8h10a4.5 4.5 0 0 1 4.3 5.8l-1 3.2a2.3 2.3 0 0 1-3.9.8L14.5 16h-5l-1.9 1.8a2.3 2.3 0 0 1-3.9-.8l-1-3.2A4.5 4.5 0 0 1 7 8z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".8" fill="currentColor"/><circle cx="17" cy="13" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-mode-song" viewBox="0 0 24 24"><path d="M9 17.5V6.5l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/><path d="M9 10l10-2"/></symbol>
+  <symbol id="i-mode-sfx" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="m12.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11"/><path d="m14 4 .7 1.8L16.5 6.5l-1.8.7L14 9l-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/><path d="m19.5 9 .5 1.2 1.2.5-1.2.5-.5 1.3-.5-1.3-1.2-.5 1.2-.5z" fill="currentColor"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+</svg>
+
+<header id="toolbar">
+  <div class="grp brand"><svg class="i logo"><use href="#i-logo"/></svg><span>TuneSmith</span></div>
+  <nav class="grp seg modes" aria-label="곡 / 효과음">
+    <a href="index.html" title="곡 만들기 화면"><svg class="i"><use href="#i-mode-song"/></svg><span>곡</span></a>
+    <a href="sfx.html" class="on" aria-current="page" title="효과음 화면"><svg class="i"><use href="#i-mode-sfx"/></svg><span>효과음</span></a>
+  </nav>
+  <div class="grp">
+    <select id="bankSel" title="효과음 묶음: 내 묶음(sfx/)과 예시(examples/)"></select>
+    <button id="copyBtn" hidden title="예시는 고치지 않습니다. 내 묶음(sfx/)으로 복사해서 고칩니다"><svg class="i"><use href="#i-copy"/></svg><span>내 묶음으로 복사</span></button>
+  </div>
+  <div class="grow"></div>
+  <div class="grp"><button id="keyPill" class="pill" type="button" title=""></button></div>
+  <div class="grp"><span id="spentPill" class="pill money" title="fal.ai에 보낸 요청의 예상 비용 합계입니다. 실제 금액은 fal 사용량 화면이 기준입니다"><svg class="i"><use href="#i-coin"/></svg><span id="spentText">$0</span></span></div>
+  <div class="grp">
+  </div>
+  <div class="grp">
+    <button id="askBtn" class="ask" title="말로 고치면 설명 글을 고쳐 줍니다 (이 PC에 로그인된 Claude가 합니다. 다시 뽑는 것은 사람이 누릅니다)"><svg class="i"><use href="#i-spark"/></svg><span>부탁하기</span></button>
+    <button id="helpBtn" class="icon ghost" title="쓰는 법·단축키 (?)"><svg class="i"><use href="#i-help"/></svg></button>
+  </div>
+  <div id="busyBar" aria-hidden="true"></div>
+</header>
+
+<main id="sfxMain">
+  <aside id="sfxList">
+    <div class="listHead"><b>효과음</b><span class="muted small" id="listCount"></span><span class="grow"></span>
+      <button id="addSound" class="mini" title="새 효과음 이름을 정하고 후보를 뽑습니다"><svg class="i"><use href="#i-plus"/></svg>새 소리</button></div>
+    <div id="soundList"></div>
+  </aside>
+
+  <section id="sfxWork">
+    <div id="emptyNote" class="card empty" hidden></div>
+    <div class="card" id="genCard">
+      <div class="cardHead">
+        <svg class="i"><use href="#i-mode-sfx"/></svg><b id="soundName">—</b>
+        <span id="soundBadges"></span>
+        <span class="grow"></span>
+        <label class="inline">갈래<input id="f_group" placeholder="예: 사람" maxlength="24"></label>
+      </div>
+      <label class="stack">설명 글 <span class="muted small" id="promptHint">(영어가 잘 됩니다: 무엇이 무엇에 어떻게 부딪히는지, 재질, 공간, 길이감)</span>
+        <textarea id="f_prompt" rows="2" placeholder="예: a single heavy punch hitting a leather bag, dry and close, no music"></textarea></label>
+      <div class="genRow">
+        <label class="inline" id="secWrap">길이<input id="f_seconds" type="number" min="0.1" max="30" step="0.1" value="1.5"><span class="muted">초</span></label>
+        <label class="inline">모델<select id="f_model"></select></label>
+        <input id="f_modelId" class="wide" placeholder="fal 모델 이름 (예: someone/new-sfx/v1)" hidden>
+        <label class="inline">개수<select id="f_count"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <label class="inline" id="negWrap" hidden>빼고 싶은 소리<input id="f_negative" class="wide" placeholder="music, voice"></label>
+        <span class="grow"></span>
+        <button id="genBtn" class="accent big" title="fal.ai에 요청합니다. 돈이 듭니다 (예상 비용은 단추에 보임)"><svg class="i"><use href="#i-wand"/></svg><span>후보 뽑기</span><span id="genCost" class="cost"></span></button>
+        <span id="genWhy" class="why"></span>
+      </div>
+      <div id="genStatus" class="muted small"></div>
+    </div>
+
+    <div class="card" id="trimCard">
+      <div class="cardHead"><b>다듬기</b><span id="clipTabs" class="seg"></span><span class="grow"></span><span id="clipInfo" class="muted small mono"></span></div>
+      <div id="trimEmpty" class="muted small">뽑은 소리 카드에서 <b>다듬기</b>를 누르면 여기서 고칩니다. 앞뒤 자르기·페이드·크기(8비트는 음높이·길이·밝기·파형도)를 맞추고 WAV·OGG로 내려받습니다.</div>
+      <div id="trimBody">
+        <div class="waveWrap"><canvas id="trimWave" height="120"></canvas></div>
+        <div class="knobGrid">
+          <label class="knob">처음 페이드<input id="f_fadeIn" type="range" min="0" max="100" step="1"><span id="v_fadeIn" class="mono"></span></label>
+          <label class="knob">끝 페이드<input id="f_fadeOut" type="range" min="0" max="800" step="5"><span id="v_fadeOut" class="mono"></span></label>
+          <label class="knob">크기<input id="f_lufs" type="range" min="-36" max="-8" step="0.5"><span id="v_lufs" class="mono"></span></label>
+        </div>
+        <div id="chipKnobs" hidden>
+          <div class="subHead"><span>8비트 손잡이</span><span id="chipKnobsInfo" class="muted small mono"></span></div>
+          <div class="knobGrid">
+            <label class="knob">길이<input id="k_length" type="range" min="0.5" max="2" step="0.05"><span id="kv_length" class="mono"></span></label>
+            <label class="knob">음높이<input id="k_pitch" type="range" min="-12" max="12" step="1"><span id="kv_pitch" class="mono"></span></label>
+            <label class="knob">밝기<input id="k_bright" type="range" min="-1" max="1" step="0.05"><span id="kv_bright" class="mono"></span></label>
+            <label class="knob">미끄러짐<input id="k_slide" type="range" min="0" max="2" step="0.05"><span id="kv_slide" class="mono"></span></label>
+            <label class="knob">파형<select id="k_wave"><option value="auto">자동</option><option value="square">사각</option><option value="triangle">삼각</option><option value="sawtooth">톱니</option></select><span></span></label>
+          </div>
+        </div>
+        <span hidden><input id="f_varyPitch" type="range" min="0" max="300" step="5"><span id="v_varyPitch"></span><input id="f_varyGain" type="range" min="0" max="6" step="0.5"><span id="v_varyGain"></span></span>
+        <div class="trimActs">
+          <button id="clipPlay" class="play" title="다듬은 소리 듣기 (Space)"><svg class="i"><use href="#i-play"/></svg><span>들어 보기</span></button>
+          <button id="likeBtn" title="비슷하게 더 뽑기"><svg class="i"><use href="#i-wand"/></svg><span>비슷하게 더</span><span id="likeCost" class="cost"></span></button>
+          <a id="clipWav" class="btn dl" download title="다듬은 소리를 WAV로 내려받기"><svg class="i"><use href="#i-export"/></svg><span>WAV</span></a>
+          <a id="clipOgg" class="btn dl" download title="다듬은 소리를 OGG로 내려받기 (작은 파일, 게임용)"><svg class="i"><use href="#i-export"/></svg><span>OGG</span></a>
+          <button id="clipRemove" class="ghost" title="다듬기에서 뺍니다 (뽑은 소리로는 남음)"><svg class="i"><use href="#i-trash"/></svg><span>빼기</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="candCard">
+      <div class="cardHead"><b>뽑은 소리</b><span class="muted small"><b>듣기</b>(또는 숫자 키) · WAV·OGG 내려받기 · <kbd>S</kbd> 다듬기 · <kbd>Del</kbd> 숨기기 · 지우기</span><span class="grow"></span>
+        <label class="inline small"><input id="showDiscarded" type="checkbox"> 숨긴 것도 보기</label></div>
+      <div id="candGrid"></div>
+    </div>
+
+  </section>
+
+  <aside id="askPanel" hidden>
+    <div class="askHead">
+      <div class="askTitle"><span class="orb"><svg class="i"><use href="#i-spark"/></svg></span><div><b>부탁하기</b><small>말로 적으면 설명 글을 고쳐 줍니다</small></div></div>
+      <span class="grow"></span>
+      <button id="askNew" class="icon ghost" title="지금까지 나눈 이야기를 잊고 새로 시작"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button id="askClose" class="icon ghost" title="닫기"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="askLog"></div>
+    <div id="askChips" class="chips"></div>
+    <div id="askDoing"></div>
+    <div class="composer">
+      <textarea id="askText" rows="2" placeholder="예: 더 묵직하게, 맨주먹이 아니라 장갑 낀 느낌으로"></textarea>
+      <div class="askBtns">
+        <span class="muted small" title="Shift+Enter 줄바꿈">Enter로 보내기</span><span class="grow"></span>
+        <button id="askStop" hidden>그만</button>
+        <button id="askSend" class="send" title="보내기 (Enter)"><span>보내기</span><svg class="i"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+    <p id="askNote" class="muted small">설명 글만 고칩니다. 후보를 다시 뽑는 것은 돈이 들어서 직접 "후보 뽑기"를 누릅니다.</p>
+  </aside>
+</main>
+
+<dialog id="helpDlg">
+  <h2>효과음 화면 쓰는 법</h2>
+  <ol class="help">
+    <li>왼쪽에서 효과음을 고릅니다(예시 묶음은 먼저 "내 묶음으로 복사").</li>
+    <li>모델을 고르고 <b>후보 뽑기</b>를 누릅니다. <b>8비트 기본</b>은 이 PC에서 바로 만들어 무료이고, fal.ai 모델은 <b>돈이 듭니다</b>(예상 비용이 단추에 보임).</li>
+    <li>뽑은 소리를 <b>▶ 듣기</b>(또는 숫자 키)로 듣고 비교합니다. 마음에 안 들면 <b>숨기기</b>(<kbd>Del</kbd>, '숨긴 것도 보기'로 다시 볼 수 있음) 또는 <b>지우기</b>(파일까지 지움, fal 소리는 확인을 받음).</li>
+    <li>마음에 들면 카드의 <b>WAV</b>·<b>OGG</b> 단추로 내려받아 게임에 넣습니다.</li>
+    <li>고치고 싶으면 <b>다듬기</b>(<kbd>S</kbd>): 앞뒤 자르기·페이드·크기를 맞춥니다. 8비트는 음높이·길이·밝기·미끄러짐·파형 손잡이도 있습니다. <b>비슷하게 더</b>로 지금 소리와 닮은 것을 더 뽑을 수 있습니다(8비트는 무료, fal은 돈이 듦).</li>
+  </ol>
+  <p class="muted small">단축키: 1~9 듣기 · S 다듬기 · Del 숨기기 · Space 다듬은 소리 · ? 이 창</p>
+  <div class="btns"><button id="helpClose" class="primary">알겠습니다</button></div>
+</dialog>
+
+<dialog id="keyDlg">
+  <h2>fal.ai 키</h2>
+  <p class="muted small">유료 효과음 후보 뽑기에 씁니다. 이 PC의 TuneSmith 폴더 .env에만 저장되고, 화면에는 다시 보이지 않습니다.</p>
+  <p id="keyState" class="keyState"></p>
+  <p id="keyBalance" class="muted small"></p>
+  <label>새 키<input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="fal.ai 대시보드의 API 키"></label>
+  <p id="keyMsg" class="keyMsg" role="status"></p>
+  <div class="btns">
+    <button id="keyDelete" class="ghost" type="button">지우기</button>
+    <button id="keySave" class="primary" type="button">저장</button>
+    <button id="keyClose" type="button">닫기</button>
+  </div>
+</dialog>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="sfx.js"></script>
+</body>
+</html>

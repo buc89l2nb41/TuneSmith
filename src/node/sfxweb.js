@@ -65,3 +65,29 @@ export async function renderVoiceInBrowser(bank, name, steps, seconds) {
   }, { src: readFileSync(PLAYER, "utf8"), bank, name, steps, seconds, sr: SR }));
   return { L: decodeF32(out.L), R: decodeF32(out.R), sr: SR, loop: null };
 }
+
+/**
+ * 파일 소리(files)를 브라우저의 재생 모듈로 냅니다(게임과 같은 길: 받아서 풀고, 번갈아, vary만큼 흔듦).
+ * @param wavs { "<소리>_<번호>": WAV 바이트 } 재생 모듈이 받아 갈 파일
+ * @param plays [{ name, when(초), vary }] 이 시각들에 play
+ * @returns { L, R, sr, plays: [{ file, pitch, gainDb }], failed }
+ */
+export async function renderFilesInBrowser(bank, wavs, plays, seconds) {
+  const files = Object.fromEntries(Object.entries(wavs).map(([k, b]) => [k, Buffer.from(b).toString("base64")]));
+  const out = await withPage((page) => page.evaluate(async ({ src, bank, files, plays, seconds, sr }) => {
+    const mod = await import(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    const b64 = (f) => { const u = new Uint8Array(f.buffer, f.byteOffset, f.byteLength); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+    const fetchFn = async (url) => {
+      const key = url.replace(/^files\//, "").replace(/\.wav$/, "");
+      if (!files[key]) return new Response("", { status: 404 });
+      return new Response(Uint8Array.from(atob(files[key]), (c) => c.charCodeAt(0)));
+    };
+    const ctx = new OfflineAudioContext(2, Math.round(seconds * sr), sr);
+    const sfx = mod.createSfx(ctx, bank, { base: "files/", ext: ".wav", fetch: fetchFn });
+    const { failed } = await sfx.ready;
+    const info = plays.map((p) => { const h = sfx.play(p.name, { when: p.when, vary: p.vary }); return h ? { file: h.file ?? null, pitch: h.pitch ?? null, gainDb: h.gainDb ?? null } : null; });
+    const buf = await ctx.startRendering();
+    return { L: b64(buf.getChannelData(0)), R: b64(buf.getChannelData(1)), plays: info, failed };
+  }, { src: readFileSync(PLAYER, "utf8"), bank, files, plays, seconds, sr: SR }));
+  return { L: decodeF32(out.L), R: decodeF32(out.R), sr: SR, plays: out.plays, failed: out.failed };
+}
